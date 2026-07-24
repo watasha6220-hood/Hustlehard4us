@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { stripe, isStripeConfigured } from "@/lib/stripe-server";
 
 const ALLOWED_KINDS = new Set(["gang_sheet", "print3d", "deposit"]);
+const ENABLE_EMBEDDED_FORM = process.env.NEXT_PUBLIC_STRIPE_EMBEDDED_FORM === "true";
 
 export async function POST(req) {
   if (!isStripeConfigured) {
@@ -28,9 +29,10 @@ export async function POST(req) {
     const origin = req.headers.get("origin") || "http://localhost:3000";
 
     const session = await stripe.checkout.sessions.create({
+      ...(ENABLE_EMBEDDED_FORM && { ui_mode: "form" }),
       mode: "payment",
       customer_email: email || undefined,
-      allow_promotion_codes: true, // HUSTLE10 works here once created in Stripe
+      ...(!ENABLE_EMBEDDED_FORM && { allow_promotion_codes: true }), // Not supported in embedded form
       line_items: [
         {
           price_data: {
@@ -48,6 +50,10 @@ export async function POST(req) {
       cancel_url: `${origin}/pay/cancelled`,
     });
 
+    if (ENABLE_EMBEDDED_FORM) {
+      // Return the clientSecret for the embedded form
+      return NextResponse.json({ clientSecret: session.client_secret });
+    }
     return NextResponse.json({ url: session.url });
   } catch (err) {
     console.error("Checkout error:", err);

@@ -220,3 +220,4 @@ npm install stripe @stripe/stripe-js
 ## 🎨 Rebranding
 
 All brand colors live in `tailwind.config.js` (`ink` darks + `gold` accent). Change those hex values to instantly re-skin the whole site. Fonts are set in `app/globals.css` (Archivo / Archivo Black).
+# Last updated: 2026-07-24 22:37:25 UTC
