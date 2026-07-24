@@ -25,3 +25,4 @@ npm-debug.log*
 
 # packaged zip (build artifact — GitHub holds the real source)
 hh4us-website.zip
+.env*
