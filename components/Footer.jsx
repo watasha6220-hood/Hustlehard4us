@@ -3,6 +3,7 @@ import Icon from "./Icons";
 import { site } from "@/data/site";
 import { services } from "@/data/services";
 import { cities } from "@/data/cities";
+import TrustBadges from "./TrustBadges";
 
 export default function Footer() {
   return (
@@ -55,6 +56,9 @@ export default function Footer() {
             ))}
           </ul>
         </nav>
+
+        {/* Trust Badges */}
+        <TrustBadges />
 
         {/* Quick links */}
         <nav aria-label="Footer quick links">
