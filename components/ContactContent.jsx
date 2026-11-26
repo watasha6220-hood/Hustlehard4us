@@ -11,6 +11,7 @@ import { useSpamGuard, HoneypotField } from "@/lib/spam";
 export default function ContactContent() {
   const [sent, setSent] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({ name: "", email: "", phone: "", details: "" });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const guard = useSpamGuard(4);
@@ -20,6 +21,7 @@ export default function ContactContent() {
     if (saving) return;
     if (guard.isSpam()) { setSent(true); return; } // silently drop bots
     setSaving(true);
+    setError("");
     try {
       // Saves to Supabase when configured, or local demo storage otherwise.
       await db.submitMessage({
@@ -31,11 +33,12 @@ export default function ContactContent() {
         status: "new",
       });
       track("contact_sent");
+      setSent(true);
     } catch (err) {
       console.error("Message save failed:", err);
+      setError("We could not send your message. Your details are still here—please try again or call us.");
     } finally {
       setSaving(false);
-      setSent(true);
     }
   };
 
@@ -116,6 +119,7 @@ export default function ContactContent() {
                       />
                     </div>
                   </div>
+                  {error && <p role="alert" className="mt-5 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
                   <button type="submit" disabled={saving} className="btn-primary mt-6 w-full disabled:opacity-50 sm:w-auto">
                     {saving ? "Sending…" : "Send Message"} <Icon name="arrowRight" className="h-4 w-4" />
                   </button>

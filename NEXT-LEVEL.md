@@ -21,11 +21,10 @@ XYZ Trucking"), it appears in a filterable gallery. Fresh content weekly =
 trust + SEO + Instagram material from one photo.
 
 ### 3. 🔒 Supabase Auth on /admin + locked-down RLS
-Current passcode is client-side and the database policies are wide open —
-fine for launch, risky once real customer data accumulates. Upgrade:
-email+password login (Supabase Auth, free), RLS policies flip to
-"authenticated users only" for reads/updates, public keeps insert-only.
-~1 hour of work, closes the biggest security hole.
+Implemented in the recovery source: email+password Supabase Auth, owner-claim
+admin reads/updates, public insert-only lead policies, private customer artwork,
+and a narrow tracking RPC. The remaining launch gate is applying the reviewed
+migration and Auth settings to the live project with owner authorization.
 
 ### 4. 🔒 Spam protection on all forms
 Public forms + open insert policies = bot spam eventually. Cheap fixes that
@@ -35,10 +34,11 @@ CAPTCHA) on the quote/contact forms.
 
 ### 5. 💰 Stripe deposits & payments
 "Pay 50% deposit to lock in your order" converts approved quotes into
-committed orders. Stripe has no monthly fee. Flow: admin marks a quote
-"quoted" with final price → customer gets a payment link → deposit paid →
-status auto-flips to "won". Also enables instant full payment for gang
-sheets and flat-priced 3D items (they're already exact prices).
+committed orders. Stripe has no monthly fee. Flow: admin enters an approved
+total and marks a quote "quoted" → customer gets a payment link → the signed
+webhook records `payment_status=paid` without changing the owner's quote
+workflow status. Also enables instant full payment for gang sheets and
+flat-priced 3D items (they're already exact prices).
 
 ---
 

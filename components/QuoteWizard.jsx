@@ -52,6 +52,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
   const guard = useSpamGuard(4);
   const [step, setStep] = useState(0); // 0 = contact, 1 = details
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
     product: productMap[initialProduct] || "",
     file: null,
@@ -96,8 +97,11 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
 
   const canNext = () => {
     if (step === 0) {
-      // Step 0: need email and phone
-      return form.email.trim() !== "" && form.phone.trim() !== "";
+      return (
+        form.name.trim() !== "" &&
+        /\S+@\S+\.\S+/.test(form.email) &&
+        form.phone.trim() !== ""
+      );
     }
     // Step 1: need product, quantity, and contact info (name, email, phone)
     return (
@@ -120,9 +124,11 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
       return;
     }
     setSaving(true);
+    setError("");
     try {
-      // Upload the design file to Supabase Storage (null in demo mode)
+      // Never report success if the customer's artwork was lost.
       const artworkUrl = form.file ? await uploadArtwork(form.file, "quotes") : null;
+      if (form.file && !artworkUrl) throw new Error("Artwork upload did not return a URL");
       // Saves to Supabase when configured, or local demo storage otherwise.
       // NOTE: product/colors are stored as English values even on /es —
       // the admin panel always reads in English. lang tags the lead 🇪🇸.
@@ -143,12 +149,13 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
         status: "new",
       });
       track("quote_submitted");
-    } catch (err) {
-      console.error("Quote save failed:", err);
-    } finally {
-      setSaving(false);
       setSubmitted(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      console.error("Quote save failed:", err);
+      setError("We could not submit your quote. Your details are still here—please try again or call us.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -252,9 +259,22 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                   We’ll use this to follow up on your quote. No spam, ever.
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block mb-2 font-medium text-zinc-300">Email *</label>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="q-name" className="block mb-2 font-medium text-zinc-300">Full name *</label>
                     <input
+                      id="q-name"
+                      required
+                      autoComplete="name"
+                      value={form.name}
+                      onChange={e => set({ name: e.target.value })}
+                      className="input w-full placeholder:text-zinc-400"
+                      placeholder="Jordan Rivera"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="q-email" className="block mb-2 font-medium text-zinc-300">Email *</label>
+                    <input
+                      id="q-email"
                       type="email"
                       required
                       autoComplete="email"
@@ -265,8 +285,9 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                     />
                   </div>
                   <div>
-                    <label className="block mb-2 font-medium text-zinc-300">Phone *</label>
+                    <label htmlFor="q-phone" className="block mb-2 font-medium text-zinc-300">Phone *</label>
                     <input
+                      id="q-phone"
                       type="tel"
                       required
                       autoComplete="tel"
@@ -420,6 +441,8 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
             )}
           </motion.div>
         </AnimatePresence>
+
+        {error && <p role="alert" className="mt-6 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
 
         {/* Nav buttons */}
         <div className="mt-8 flex items-center justify-between gap-4">

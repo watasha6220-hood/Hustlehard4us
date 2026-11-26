@@ -13,7 +13,7 @@ A ready-made zip of the entire project is in this workspace:
 That zip contains every page, component, image, and config — the complete website.
 Keep a copy on your computer + a cloud drive (Google Drive / Dropbox).
 
-To run it on any computer with Node.js 18+ installed:
+To run it on any computer with Node.js 20.9+ installed (required by Next.js 16):
 
 ```bash
 unzip hh4us-website.zip
@@ -54,8 +54,11 @@ Every version is saved forever — you can always roll back.
 1. Go to **vercel.com** → sign up with your GitHub account
 2. **Add New → Project** → import `hh4us-website` → click **Deploy**
 3. Add your environment variables: Project → **Settings → Environment Variables**
-   (copy each key from `.env.local.example` with your real values —
-   Supabase URL/key, admin passcode, Clarity ID, Tawk IDs, etc.)
+   (copy each needed key from `.env.local.example` with your real values —
+   Supabase URL/anon key, server-only service-role key, Stripe/webhook keys,
+   canonical site URL, Clarity ID, Tawk IDs, etc.). Admin login uses a
+   Supabase Auth user with the server-controlled `app_metadata.hh4us_admin=true`
+   claim, not an environment passcode; setup is in GO-LIVE-CHECKLIST.md.
 4. Point your domain: Vercel → Settings → Domains → add
    `hustlehard4usdesigns.com` (buy one at Namecheap/Cloudflare ~$10/yr —
    the only thing in this whole stack that costs money)
@@ -76,11 +79,11 @@ site in ~1 minute. Edit → push → live.
 | Customer artwork uploads | Supabase Storage | Automatic |
 | Secret keys | `.env.local` (never in git) | Copy it somewhere safe manually! |
 
-⚠️ **Demo mode caveat:** until you connect Supabase, admin edits and leads
-live in the **browser's localStorage** — they survive refreshes but are tied
-to that one browser and can be lost if you clear browsing data. Connecting
-Supabase (see GO-LIVE-CHECKLIST.md, ~10 min, free) makes everything permanent
-and accessible from any device.
+⚠️ **Demo mode caveat:** without Supabase, public form submissions use
+browser localStorage **only in local development**. They are tied to that one
+browser and can be lost if you clear browsing data. Production submissions
+fail visibly instead, and the admin panel always requires Supabase Auth with the owner claim.
+Connect Supabase (see GO-LIVE-CHECKLIST.md) before accepting real customer data.
 
 **Supabase backups:** free tier keeps daily backups automatically. For extra
 peace of mind: Supabase Dashboard → Database → Backups, or occasionally

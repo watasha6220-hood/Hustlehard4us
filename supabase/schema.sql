@@ -69,9 +69,6 @@ create table if not exists print3d_orders (
 );
 
 alter table print3d_orders enable row level security;
-create policy "public insert print3d" on print3d_orders for insert with check (true);
-create policy "public read print3d"   on print3d_orders for select using (true);
-create policy "public update print3d" on print3d_orders for update using (true);
 
 -- 3D designs managed from the admin panel (merged with data/printing3d.js)
 create table if not exists designs3d (
@@ -89,10 +86,7 @@ create table if not exists designs3d (
 );
 
 alter table designs3d enable row level security;
-create policy "public read designs3d"   on designs3d for select using (true);
-create policy "public write designs3d"  on designs3d for insert with check (true);
-create policy "public update designs3d" on designs3d for update using (true);
-create policy "public delete designs3d" on designs3d for delete using (true);
+create policy "public read designs3d" on designs3d for select using (true);
 
 -- Portfolio / recent work (admin-managed)
 create table if not exists portfolio (
@@ -105,10 +99,7 @@ create table if not exists portfolio (
   active boolean default true
 );
 alter table portfolio enable row level security;
-create policy "public read portfolio"   on portfolio for select using (true);
-create policy "public write portfolio"  on portfolio for insert with check (true);
-create policy "public update portfolio" on portfolio for update using (true);
-create policy "public delete portfolio" on portfolio for delete using (true);
+create policy "public read portfolio" on portfolio for select using (true);
 
 -- Email subscribers ("10% off first order" capture)
 create table if not exists subscribers (
@@ -118,8 +109,6 @@ create table if not exists subscribers (
   source text
 );
 alter table subscribers enable row level security;
-create policy "public insert subscribers" on subscribers for insert with check (true);
-create policy "public read subscribers"   on subscribers for select using (true);
 
 -- Language + referral tracking on leads
 alter table quotes         add column if not exists lang text default 'en';
@@ -144,43 +133,153 @@ create table if not exists products (
   active boolean default true
 );
 
--- ── Row Level Security ──────────────────────────────────────
--- Public visitors may INSERT leads and READ products.
--- Admin reads/updates go through the anon key too for simplicity;
--- lock this down with Supabase Auth when you're ready (see README).
+-- ── Payment binding + uploaded private object references ─────
+alter table quotes      add column if not exists artwork_url text;
+alter table gang_sheets add column if not exists artwork_urls text[] default '{}';
+alter table quotes add column if not exists approved_total numeric;
+alter table quotes add column if not exists stripe_checkout_session_id text;
+alter table quotes add column if not exists payment_status text not null default 'unpaid';
+alter table quotes add column if not exists paid_at timestamptz;
+alter table quotes add column if not exists checkout_amount_cents integer;
+alter table quotes add column if not exists checkout_currency text;
+alter table quotes add column if not exists checkout_description text;
+alter table quotes add column if not exists checkout_idempotency_key text;
+alter table gang_sheets add column if not exists stripe_checkout_session_id text;
+alter table gang_sheets add column if not exists payment_status text not null default 'unpaid';
+alter table gang_sheets add column if not exists paid_at timestamptz;
+alter table gang_sheets add column if not exists checkout_amount_cents integer;
+alter table gang_sheets add column if not exists checkout_currency text;
+alter table gang_sheets add column if not exists checkout_description text;
+alter table gang_sheets add column if not exists checkout_idempotency_key text;
+alter table print3d_orders add column if not exists stripe_checkout_session_id text;
+alter table print3d_orders add column if not exists payment_status text not null default 'unpaid';
+alter table print3d_orders add column if not exists paid_at timestamptz;
+alter table print3d_orders add column if not exists checkout_amount_cents integer;
+alter table print3d_orders add column if not exists checkout_currency text;
+alter table print3d_orders add column if not exists checkout_description text;
+alter table print3d_orders add column if not exists checkout_idempotency_key text;
+create unique index if not exists quotes_stripe_session_unique
+  on quotes (stripe_checkout_session_id) where stripe_checkout_session_id is not null;
+create unique index if not exists gang_sheets_stripe_session_unique
+  on gang_sheets (stripe_checkout_session_id) where stripe_checkout_session_id is not null;
+create unique index if not exists print3d_orders_stripe_session_unique
+  on print3d_orders (stripe_checkout_session_id) where stripe_checkout_session_id is not null;
+
+-- ── Row Level Security: secure by default ────────────────────
+-- Anonymous visitors can submit new leads/orders and read public catalog content.
+-- Only the server-controlled owner claim can read customer data or administer records.
+create or replace function public.is_hh4us_admin()
+returns boolean language sql stable set search_path = '' as $$
+  select coalesce(
+    (auth.jwt() -> 'app_metadata' -> 'hh4us_admin') = 'true'::jsonb,
+    false
+  );
+$$;
 
 alter table quotes enable row level security;
 alter table messages enable row level security;
 alter table gang_sheets enable row level security;
 alter table products enable row level security;
 
-create policy "public insert quotes"      on quotes      for insert with check (true);
-create policy "public read quotes"        on quotes      for select using (true);
-create policy "public update quotes"      on quotes      for update using (true);
+drop policy if exists "public read print3d" on print3d_orders;
+drop policy if exists "public update print3d" on print3d_orders;
+drop policy if exists "public insert print3d" on print3d_orders;
+drop policy if exists "public read subscribers" on subscribers;
+drop policy if exists "public insert subscribers" on subscribers;
+drop policy if exists "public write designs3d" on designs3d;
+drop policy if exists "public update designs3d" on designs3d;
+drop policy if exists "public delete designs3d" on designs3d;
+drop policy if exists "public write portfolio" on portfolio;
+drop policy if exists "public update portfolio" on portfolio;
+drop policy if exists "public delete portfolio" on portfolio;
 
-create policy "public insert messages"    on messages    for insert with check (true);
-create policy "public read messages"      on messages    for select using (true);
-create policy "public update messages"    on messages    for update using (true);
+create policy "public insert quotes" on quotes for insert
+  with check (
+    status = 'new' and payment_status = 'unpaid'
+    and stripe_checkout_session_id is null and paid_at is null
+    and checkout_amount_cents is null and checkout_currency is null
+    and checkout_description is null and checkout_idempotency_key is null
+    and approved_total is null
+  );
+create policy "auth read quotes" on quotes for select to authenticated using (public.is_hh4us_admin());
+create policy "auth update quotes" on quotes for update to authenticated using (public.is_hh4us_admin()) with check (public.is_hh4us_admin());
 
-create policy "public insert gang_sheets" on gang_sheets for insert with check (true);
-create policy "public read gang_sheets"   on gang_sheets for select using (true);
-create policy "public update gang_sheets" on gang_sheets for update using (true);
+create policy "public insert messages" on messages for insert with check (status = 'new');
+create policy "auth read messages" on messages for select to authenticated using (public.is_hh4us_admin());
+create policy "auth update messages" on messages for update to authenticated using (public.is_hh4us_admin()) with check (public.is_hh4us_admin());
 
-create policy "public read products"      on products    for select using (true);
-create policy "public write products"     on products    for insert with check (true);
-create policy "public update products"    on products    for update using (true);
-create policy "public delete products"    on products    for delete using (true);
+create policy "public insert gang_sheets" on gang_sheets for insert
+  with check (
+    status = 'new' and payment_status = 'unpaid'
+    and stripe_checkout_session_id is null and paid_at is null
+    and checkout_amount_cents is null and checkout_currency is null
+    and checkout_description is null and checkout_idempotency_key is null
+  );
+create policy "auth read gang_sheets" on gang_sheets for select to authenticated using (public.is_hh4us_admin());
+create policy "auth update gang_sheets" on gang_sheets for update to authenticated using (public.is_hh4us_admin()) with check (public.is_hh4us_admin());
 
--- ── Storage: artwork bucket (customer design files) ─────────
+create policy "public insert print3d" on print3d_orders for insert
+  with check (
+    status = 'new' and payment_status = 'unpaid'
+    and stripe_checkout_session_id is null and paid_at is null
+    and checkout_amount_cents is null and checkout_currency is null
+    and checkout_description is null and checkout_idempotency_key is null
+  );
+create policy "auth read print3d" on print3d_orders for select to authenticated using (public.is_hh4us_admin());
+create policy "auth update print3d" on print3d_orders for update to authenticated using (public.is_hh4us_admin()) with check (public.is_hh4us_admin());
+
+create policy "public insert subscribers" on subscribers for insert
+  with check (char_length(email) between 3 and 254 and position('@' in email) > 1);
+create policy "auth read subscribers" on subscribers for select to authenticated using (public.is_hh4us_admin());
+
+create policy "public read products" on products for select using (true);
+create policy "auth write products" on products for insert to authenticated with check (public.is_hh4us_admin());
+create policy "auth update products" on products for update to authenticated using (public.is_hh4us_admin()) with check (public.is_hh4us_admin());
+create policy "auth delete products" on products for delete to authenticated using (public.is_hh4us_admin());
+create policy "auth write designs3d" on designs3d for insert to authenticated with check (public.is_hh4us_admin());
+create policy "auth update designs3d" on designs3d for update to authenticated using (public.is_hh4us_admin()) with check (public.is_hh4us_admin());
+create policy "auth delete designs3d" on designs3d for delete to authenticated using (public.is_hh4us_admin());
+create policy "auth write portfolio" on portfolio for insert to authenticated with check (public.is_hh4us_admin());
+create policy "auth update portfolio" on portfolio for update to authenticated using (public.is_hh4us_admin()) with check (public.is_hh4us_admin());
+create policy "auth delete portfolio" on portfolio for delete to authenticated using (public.is_hh4us_admin());
+
+-- ── Private customer artwork + separate public portfolio assets ──
 insert into storage.buckets (id, name, public)
-values ('artwork', 'artwork', true)
+values ('artwork', 'artwork', false), ('portfolio', 'portfolio', true)
 on conflict (id) do nothing;
 
-create policy "public upload artwork" on storage.objects
-  for insert with check (bucket_id = 'artwork');
-create policy "public read artwork" on storage.objects
-  for select using (bucket_id = 'artwork');
+create policy "public upload artwork" on storage.objects for insert
+  with check (
+    bucket_id = 'artwork'
+    and coalesce((metadata ->> 'size')::bigint, 0) between 1 and 26214400
+    and lower(storage.extension(name)) = any (array[
+      'png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'ai', 'eps', 'svg',
+      'stl', '3mf', 'obj', 'step', 'stp'
+    ])
+  );
+create policy "auth read artwork" on storage.objects for select to authenticated
+  using (public.is_hh4us_admin() and bucket_id = 'artwork');
+create policy "public read portfolio images" on storage.objects for select
+  using (bucket_id = 'portfolio');
+create policy "auth upload portfolio images" on storage.objects for insert to authenticated
+  with check (
+    public.is_hh4us_admin()
+    and bucket_id = 'portfolio'
+    and coalesce((metadata ->> 'size')::bigint, 0) between 1 and 26214400
+    and lower(storage.extension(name)) = any (array['png', 'jpg', 'jpeg', 'webp', 'gif'])
+  );
 
--- ── Columns for uploaded file URLs ──────────────────────────
-alter table quotes      add column if not exists artwork_url text;
-alter table gang_sheets add column if not exists artwork_urls text[] default '{}';
+-- Narrow public order-tracking projection; no email, phone, notes or file URLs.
+create or replace function public.track_orders(lookup_email text)
+returns json language sql security definer set search_path = public as $$
+  select json_build_object(
+    'quotes', coalesce((select json_agg(json_build_object('id', id, 'created_at', created_at, 'product', product, 'quantity', quantity, 'status', status))
+      from public.quotes where lower(email) = lower(trim(lookup_email)) and char_length(lookup_email) between 3 and 254), '[]'::json),
+    'gangSheets', coalesce((select json_agg(json_build_object('id', id, 'created_at', created_at, 'item_count', item_count, 'price', price, 'status', status))
+      from public.gang_sheets where lower(email) = lower(trim(lookup_email)) and char_length(lookup_email) between 3 and 254), '[]'::json),
+    'prints3d', coalesce((select json_agg(json_build_object('id', id, 'created_at', created_at, 'design_name', design_name, 'quantity', quantity, 'price', price, 'status', status))
+      from public.print3d_orders where lower(email) = lower(trim(lookup_email)) and char_length(lookup_email) between 3 and 254), '[]'::json)
+  );
+$$;
+revoke all on function public.track_orders(text) from public;
+grant execute on function public.track_orders(text) to anon, authenticated;

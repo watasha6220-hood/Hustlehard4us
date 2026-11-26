@@ -15,8 +15,9 @@ export function generateStaticParams() {
   return cities.map((c) => ({ slug: c.slug }));
 }
 
-export function generateMetadata({ params }) {
-  const city = getCity(params.slug);
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  const city = getCity(slug);
   if (!city) return {};
   return {
     title: `Custom Printing in ${city.name}, CA — T-Shirts, Banners & Embroidery`,
@@ -25,8 +26,9 @@ export function generateMetadata({ params }) {
   };
 }
 
-export default function CityPage({ params }) {
-  const city = getCity(params.slug);
+export default async function CityPage({ params }) {
+  const { slug } = await params;
+  const city = getCity(slug);
   if (!city) notFound();
 
   // LocalBusiness schema scoped to this service area

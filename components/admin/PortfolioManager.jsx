@@ -6,7 +6,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { db } from "@/lib/db";
-import { uploadArtwork } from "@/lib/storage";
+import { uploadPortfolioImage } from "@/lib/storage";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { portfolioItems as staticItems, portfolioCategories } from "@/data/portfolio";
 import { normalizePortfolio } from "@/lib/usePortfolio";
@@ -44,9 +44,12 @@ export default function PortfolioManager() {
     setUploading(true);
     setError("");
     try {
-      const url = await uploadArtwork(file, "portfolio");
+      const url = await uploadPortfolioImage(file, "portfolio");
       if (url) setEditing((f) => ({ ...f, image: url }));
       else setError("Upload failed — check Supabase storage policies.");
+    } catch (err) {
+      console.error("Portfolio upload failed:", err);
+      setError(err.message || "Upload failed — check Supabase storage policies.");
     } finally {
       setUploading(false);
     }

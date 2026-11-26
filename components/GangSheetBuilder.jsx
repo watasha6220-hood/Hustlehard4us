@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useRouter } from "next/navigation";
 import Icon from "./Icons";
 import { db } from "@/lib/db";
 import { uploadArtwork } from "@/lib/storage";
@@ -10,28 +11,24 @@ import { track } from "@/lib/track";
 import { useSpamGuard, HoneypotField } from "@/lib/spam";
 import { isStripeEnabled, startCheckout } from "@/lib/stripe-client";
 import { EmbeddedCheckoutForm } from "@/components/EmbeddedCheckoutForm";
+import { SHEET, priceGangSheetLength, roundGangSheetDimension } from "@/lib/gang-sheet-pricing";
 
-export const SHEET = {
-  widthIn: 22, // printable width in inches
-  maxLengthIn: 240, // 20 ft max
-  minItemIn: 0.5,
-  maxItemIn: 22,
-  pricePerFoot: 7.99, // matches data/products.js gang sheet price
-  minCharge: 15.98, // 2 ft minimum
-  roundToFt: 0.5, // bill in half-foot increments
-};
+export { SHEET };
 
 export default function GangSheetBuilder() {
+  const router = useRouter();
   const [items, setItems] = useState([]); // {id,src,name,w,h,x,y,ar,rot}
   const [selected, setSelected] = useState(null);
   const selectedItem = items.find((it) => it.id === selected);
   const [checkout, setCheckout] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [form, setForm] = useState({ name: "", email: "", phone: "", notes: "" });
 
   // Embedded checkout state
   const [clientSecret, setClientSecret] = useState(null);
+  const [checkoutSessionId, setCheckoutSessionId] = useState(null);
   const [checkoutError, setCheckoutError] = useState(null);
   const [processing, setProcessing] = useState(false);
 
@@ -80,21 +77,25 @@ export default function GangSheetBuilder() {
     return () => ro.disconnect();
   }, []);
 
+  // Price the same two-decimal layout that is persisted and re-priced by the server.
+  const pricingItems = useMemo(() => items.map((item) => ({
+    ...item,
+    w: roundGangSheetDimension(item.w),
+    h: roundGangSheetDimension(item.h),
+    x: roundGangSheetDimension(item.x),
+    y: roundGangSheetDimension(item.y),
+  })), [items]);
+
   // ---- derived: used length + price -------------------------
   const usedLengthIn = useMemo(() => {
-    if (!items.length) return 0;
-    return Math.max(...items.map((it) => it.y + (it.rot ? it.w : it.h)));
-  }, [items]);
+    if (!pricingItems.length) return 0;
+    return Math.max(...pricingItems.map((it) => it.y + (it.rot ? it.w : it.h)));
+  }, [pricingItems]);
 
-  const price = useMemo(() => {
-    if (!items.length) return { feet: 0, total: 0 };
-    const rawFt = usedLengthIn / 12;
-    const feet = Math.max(
-      SHEET.minCharge / SHEET.pricePerFoot,
-      Math.ceil(rawFt / SHEET.roundToFt) * SHEET.roundToFt
-    );
-    return { feet, total: feet * SHEET.pricePerFoot };
-  }, [items.length, usedLengthIn]);
+  const price = useMemo(
+    () => priceGangSheetLength(pricingItems.length ? usedLengthIn : 0),
+    [pricingItems.length, usedLengthIn],
+  );
 
   const sheetLengthIn = Math.max(24, Math.ceil((usedLengthIn + 6) / 12) * 12);
 
@@ -279,18 +280,25 @@ export default function GangSheetBuilder() {
       return;
     }
     setSaving(true);
+    setSubmitError("");
     try {
-      // Upload each unique design file to Supabase Storage (skipped in demo mode)
+      // Never save an order after losing one of its uploaded designs.
       const uniqueSrcs = [...new Set(items.map((it) => it.src))];
-      const urls = (
-        await Promise.all(uniqueSrcs.map((src) => uploadArtwork(src, "gang-sheets")))
-      ).filter(Boolean);
+      let urls;
+      try {
+        urls = await Promise.all(uniqueSrcs.map((src) => uploadArtwork(src, "gang-sheets")));
+        if (urls.some((url) => !url)) throw new Error("Missing artwork URL");
+      } catch (cause) {
+        const uploadError = new Error("Artwork upload failed", { cause });
+        uploadError.code = "ARTWORK_UPLOAD_FAILED";
+        throw uploadError;
+      }
 
       const order = await db.submitGangSheet({
         artwork_urls: urls,
         sheet_width: SHEET.widthIn,
         sheet_length: Number(usedLengthIn.toFixed(1)),
-        items: items.map(({ id, name, w, h, x, y, rot }) => ({
+        items: pricingItems.map(({ id, name, w, h, x, y, rot }) => ({
           id,
           name,
           w: Number(w.toFixed(2)),
@@ -312,27 +320,22 @@ export default function GangSheetBuilder() {
       setSubmitted(order);
     } catch (err) {
       console.error("Gang sheet save failed:", err);
-      setSubmitted({ id: "offline" });
+      setSubmitError(
+        err?.code === "ARTWORK_UPLOAD_FAILED"
+          ? "We could not upload one or more designs. Your layout and details are still here—please try again."
+          : "We could not place your order. Your layout and details are still here—please try again or call us."
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  // Handle payment success/error from embedded form
   const handlePaymentSuccess = () => {
-    // Reset checkout state
-    setClientSecret(null);
-    setProcessing(false);
-    setCheckoutError(null);
-    // Reset form and cart for a fresh start
-    setSubmitted(null);
-    setItems([]);
-    setForm({ name: "", email: "", phone: "", notes: "" });
-  };
-
-  const handlePaymentError = (error) => {
-    setCheckoutError(error);
-    setProcessing(false);
+    if (!checkoutSessionId) {
+      setCheckoutError("Payment status could not be verified. Please contact us before retrying.");
+      return;
+    }
+    router.push(`/pay/success?session_id=${encodeURIComponent(checkoutSessionId)}`);
   };
 
   return (
@@ -361,7 +364,6 @@ export default function GangSheetBuilder() {
                   <EmbeddedCheckoutForm
                     clientSecret={clientSecret}
                     onSuccess={handlePaymentSuccess}
-                    onError={handlePaymentError}
                   />
                 ) : (
                   <button
@@ -373,16 +375,14 @@ export default function GangSheetBuilder() {
                       try {
                         const res = await startCheckout({
                           kind: "gang_sheet",
-                          price: price.total,
-                          description: `DTF Gang Sheet — ${items.length} designs, ${price.feet} linear ft`,
-                          email: form.email,
-                          orderId: submitted?.id,
+                          orderId: submitted.id,
                         });
                         if (res.url) {
                           // Redirect to Stripe Checkout
                           window.location.href = res.url;
-                        } else if (res.clientSecret) {
-                          // Show embedded form
+                        } else if (res.clientSecret && res.sessionId) {
+                          // Show embedded form and retain its exact status reference.
+                          setCheckoutSessionId(res.sessionId);
                           setClientSecret(res.clientSecret);
                         } else {
                           throw new Error("Unexpected response from checkout API");
@@ -407,6 +407,9 @@ export default function GangSheetBuilder() {
                 setSubmitted(null);
                 setItems([]);
                 setCheckout(false);
+                setClientSecret(null);
+                setCheckoutSessionId(null);
+                setCheckoutError(null);
                 setForm({ name: "", email: "", phone: "", notes: "" });
               }}
             >
@@ -565,7 +568,7 @@ export default function GangSheetBuilder() {
                 </div>
               </dl>
               <p className="mt-3 text-xs text-zinc-500">
-                Billed in {SHEET.roundToFt}-ft increments · ${SHEET.minCharge.toFixed(2)} minimum · 48hr turnaround
+                Billed in {SHEET.roundToFt}-ft increments · ${(SHEET.minimumFeet * SHEET.pricePerFoot).toFixed(2)} minimum · 48hr turnaround
               </p>
 
               <AnimatePresence mode="wait">
@@ -607,6 +610,7 @@ export default function GangSheetBuilder() {
                       <label className="label" htmlFor="gs-notes">Notes</label>
                       <textarea id="gs-notes" rows={2} className="input resize-none" placeholder="Deadline, special instructions…" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
                     </div>
+                    {submitError && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{submitError}</p>}
                     <button type="submit" disabled={saving} className="btn-primary w-full disabled:opacity-50">
                       {saving ? "Placing Order…" : `Place Order — $${price.total.toFixed(2)}`}
                     </button>

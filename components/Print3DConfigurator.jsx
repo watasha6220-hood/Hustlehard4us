@@ -10,6 +10,7 @@
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Icon from "./Icons";
 import { db } from "@/lib/db";
@@ -20,6 +21,7 @@ import { useDbDesigns } from "@/lib/useDbDesigns";
 import { track } from "@/lib/track";
 import { useSpamGuard, HoneypotField } from "@/lib/spam";
 import { isStripeEnabled, startCheckout } from "@/lib/stripe-client";
+import { EmbeddedCheckoutForm } from "@/components/EmbeddedCheckoutForm";
 
 const WEIGHT_PRESETS = [
   { label: "Small (keychain, ~25g)", grams: 25 },
@@ -29,6 +31,7 @@ const WEIGHT_PRESETS = [
 ];
 
 export default function Print3DConfigurator({ initialDesign }) {
+  const router = useRouter();
   const { designs: designs3d } = useDbDesigns(); // starter + admin-added
   const [mode, setMode] = useState(initialDesign ? "design" : "design"); // design | upload
   const [designId, setDesignId] = useState(initialDesign || staticDesigns[0].id);
@@ -40,8 +43,13 @@ export default function Print3DConfigurator({ initialDesign }) {
   const [rush, setRush] = useState(false);
   const [notes, setNotes] = useState("");
   const [contact, setContact] = useState({ name: "", email: "", phone: "" });
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [clientSecret, setClientSecret] = useState(null);
+  const [checkoutSessionId, setCheckoutSessionId] = useState(null);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [processing, setProcessing] = useState(false);
   const fileRef = useRef(null);
   const formRef = useRef(null);
 
@@ -87,11 +95,13 @@ export default function Print3DConfigurator({ initialDesign }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!canSubmit || saving) return;
-    if (guard.isSpam()) { setSubmitted(true); return; }
+    if (guard.isSpam()) { setSubmitted({ id: "spam" }); return; }
     setSaving(true);
+    setError("");
     try {
       const fileUrl = file ? await uploadArtwork(file, "3d-models") : null;
-      await db.submitPrint3d({
+      if (file && !fileUrl) throw new Error("Model upload did not return a URL");
+      const order = await db.submitPrint3d({
         lang: "en",
         mode,
         design_id: mode === "design" ? designId : null,
@@ -110,13 +120,22 @@ export default function Print3DConfigurator({ initialDesign }) {
         status: "new",
       });
       track("print3d_ordered");
+      setSubmitted(order);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error("3D print order failed:", err);
+      setError("We could not submit your print order. Your file and details are still here—please try again or call us.");
     } finally {
       setSaving(false);
-      setSubmitted(true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
+  };
+
+  const handlePaymentSuccess = () => {
+    if (!checkoutSessionId) {
+      setCheckoutError("Payment status could not be verified. Please contact us before retrying.");
+      return;
+    }
+    router.push(`/pay/success?session_id=${encodeURIComponent(checkoutSessionId)}`);
   };
 
   if (submitted) {
@@ -140,23 +159,46 @@ export default function Print3DConfigurator({ initialDesign }) {
         </p>
         <div className="flex flex-col justify-center gap-3 sm:flex-row">
           {/* Pay Now only for shop designs — uploads need weight confirmation first */}
-          {isStripeEnabled && mode === "design" && price && (
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() =>
-                startCheckout({
-                  kind: "print3d",
-                  price: price.total,
-                  description: `3D Print — ${design?.name} ×${price.q} (${mat?.name}, ${color})`,
-                  email: contact.email,
-                }).catch((e) => alert(e.message))
-              }
-            >
-              💳 Pay ${price.total.toFixed(2)} Now
-            </button>
+          {isStripeEnabled && mode === "design" && price && submitted?.id !== "spam" && (
+            clientSecret ? (
+              <EmbeddedCheckoutForm
+                clientSecret={clientSecret}
+                onSuccess={handlePaymentSuccess}
+              />
+            ) : (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={processing}
+                onClick={async () => {
+                  setProcessing(true);
+                  setCheckoutError("");
+                  try {
+                    const res = await startCheckout({ kind: "print3d", orderId: submitted.id });
+                    if (res.url) window.location.href = res.url;
+                    else if (res.clientSecret && res.sessionId) {
+                      setCheckoutSessionId(res.sessionId);
+                      setClientSecret(res.clientSecret);
+                    } else throw new Error("Unexpected response from checkout API");
+                  } catch (err) {
+                    setCheckoutError(err.message || "Checkout failed");
+                  } finally {
+                    setProcessing(false);
+                  }
+                }}
+              >
+                {processing ? "Processing…" : `💳 Pay $${price.total.toFixed(2)} Now`}
+              </button>
+            )
           )}
-          <button type="button" className="btn-secondary" onClick={() => { setSubmitted(false); setFile(null); }}>
+          {checkoutError && <p role="alert" className="w-full text-sm text-red-300">{checkoutError}</p>}
+          <button type="button" className="btn-secondary" onClick={() => {
+            setSubmitted(null);
+            setFile(null);
+            setClientSecret(null);
+            setCheckoutSessionId(null);
+            setCheckoutError("");
+          }}>
             Start Another Print
           </button>
         </div>
@@ -243,7 +285,7 @@ export default function Print3DConfigurator({ initialDesign }) {
                 >
                   <Icon name="upload" className="h-7 w-7 text-gold-400" />
                   <p className="font-bold text-white">{file ? file.name : "Drop your STL / 3MF / OBJ here"}</p>
-                  <p className="text-xs text-zinc-500">Max 100MB. We'll slice it and confirm exact weight & price.</p>
+                  <p className="text-xs text-zinc-500">Max 25MB. We'll slice it and confirm exact weight & price.</p>
                   <input
                     ref={fileRef}
                     type="file"
@@ -424,6 +466,7 @@ export default function Print3DConfigurator({ initialDesign }) {
                 ? design.flatNote + "."
                 : `$${PRICING_3D.minOrder} order minimum · uploads get exact weight confirmed after slicing — price never changes without your OK.`}
             </p>
+            {error && <p role="alert" className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
             <button
               type="submit"
               disabled={!canSubmit || saving}

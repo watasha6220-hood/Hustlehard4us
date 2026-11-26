@@ -7,7 +7,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "test": "npm run test:client && npm run test:server",
+    "test:client": "vitest run",
+    "test:server": "vitest run --config tests/vitest.server.config.mjs tests/stripe-security.test.js"
   },
   "dependencies": {
     "@react-three/drei": "^9.99.7",
@@ -17,15 +20,23 @@
     "@supabase/supabase-js": "^2.109.0",
     "framer-motion": "^11.11.9",
     "lenis": "^1.3.25",
-    "next": "^14.2.15",
+    "next": "^16.4.6",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "stripe": "^22.3.0",
     "three": "^0.160.1"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@vitejs/plugin-react": "^6.3.0",
     "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "jsdom": "^31.0.1",
     "postcss": "^8.4.47",
-    "tailwindcss": "^3.4.14"
+    "tailwindcss": "^3.4.14",
+    "vitest": "^5.1.2"
   }
 }

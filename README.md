@@ -1,6 +1,6 @@
 # Hustlehard4USDesigns — Custom Printing Website
 
-A production-ready, mobile-first, SEO-optimized website built with **Next.js 14 (App Router)**, **Tailwind CSS**, and **Framer Motion**.
+A mobile-first, SEO-optimized website built with **Next.js 16 (App Router)**, **Tailwind CSS**, and **Framer Motion**.
 
 > 4654 Ave S, Suite #187, Palmdale, CA 93552 · (213) 841-3068
 
@@ -8,10 +8,10 @@ Now with **Supabase backend**, **Admin Panel** (`/admin`), an interactive **Gang
 
 > 🚀 **Launching?** Follow `GO-LIVE-CHECKLIST.md` — 5 free signups, ~90 minutes, everything activates via `.env.local` keys.
 > 💾 **Saving/owning this?** See `HOW-TO-SAVE.md` — download the zip, push to GitHub, deploy on Vercel.
-> 🔒 **Going to real volume?** Run `supabase/auth-hardening.sql` + create an owner login (locks lead data behind auth).
+> 🔒 **Existing database?** Back it up, then review and run `supabase/migrations/20261125220000_security_remediation.sql`. Fresh installs use the secure defaults in `supabase/schema.sql`. Create an owner login, grant its server-controlled `app_metadata.hh4us_admin=true` claim, and disable public signups before opening `/admin`; see `GO-LIVE-CHECKLIST.md`.
 
 ### Newest: Stripe payments + Blog
-- 💳 **Stripe** (`app/api/checkout`, `lib/stripe-*`): "Pay Now" on gang sheet & 3D shop-design confirmations, "💳 Payment link" deposit generator in admin Quotes tab (copies a checkout URL to text the customer), `/pay/success` + `/pay/cancelled` pages, HUSTLE10 promo-code support at checkout. Buttons hide until `STRIPE_SECRET_KEY` + `NEXT_PUBLIC_STRIPE_ENABLED=1` are set — see GO-LIVE-CHECKLIST step 7.
+- 💳 **Stripe** (`app/api/checkout`, `lib/stripe-*`): server-priced "Pay Now" checkout for persisted gang-sheet and 3D shop-design orders, owner-authorized 50% quote deposit links, fixed return URLs, and signed webhooks that bind paid sessions to orders. Buttons stay hidden until `NEXT_PUBLIC_STRIPE_ENABLED=1`; live activation also requires the server keys, payment schema, and webhook setup in `GO-LIVE-CHECKLIST.md`.
 - 📝 **Blog** (`/blog`, content in `data/posts.js`): 4 pre-written SEO articles (DTG vs screen vs DTF, DTF file prep, shirt cost guide, banner size guide) with Article schema, related posts, and in-article CTAs. Add a post = copy an object in `data/posts.js`.
 
 ### Latest additions (all 3 tiers)
@@ -19,7 +19,7 @@ Now with **Supabase backend**, **Admin Panel** (`/admin`), an interactive **Gang
 - 📸 **Recent Work**: `/work` portfolio page + admin Portfolio tab with direct photo upload to Supabase Storage.
 - 📦 **Order tracking**: `/track` — customers check status by email (progress bars from admin statuses).
 - 📧 **Email capture**: "10% off first order" bar above footer → Subscribers tab in admin + CSV export.
-- 🛡️ **Spam protection**: honeypot + time-gate on every public form; `supabase/auth-hardening.sql` for locked-down RLS + secure tracking RPC.
+- 🛡️ **Security defaults**: honeypot + time-gate on public forms, Supabase Auth plus a server-controlled owner claim for admin, locked-down RLS, private customer artwork with short-lived admin URLs, and a narrow tracking RPC.
 - ⚡ **Promo banner**: dismissible top bar, edit in `data/site.js` → `promo`.
 - 🎟 **Referral field** on quotes (shows with 🎟 in admin).
 - 📱 **PWA manifest** (add-to-home-screen), 📊 conversion events (`lib/track.js`), self-hosted fonts via `next/font`, DTF low-res warning + draft autosave in the gang sheet builder.
@@ -28,39 +28,41 @@ Now with **Supabase backend**, **Admin Panel** (`/admin`), an interactive **Gang
 
 ## 🚀 Run Locally
 
+Requires **Node.js 20.9+** (the minimum supported by this Next.js version).
+
 ```bash
 npm install
 npm run dev        # → http://localhost:3000
 ```
 
-Works instantly with **zero setup** — forms and the admin panel run in *demo mode* (browser storage) until you connect Supabase.
+Public forms can run in **development-only demo mode** (browser storage) until you connect Supabase. Production never silently falls back to browser storage, and `/admin` always requires Supabase Auth with the owner claim.
 
 ---
 
 ## 🗄️ Connect Supabase (go live in ~5 minutes)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. In the dashboard, open **SQL Editor**, paste the contents of `supabase/schema.sql`, and click **Run**. This creates 4 tables: `quotes`, `messages`, `gang_sheets`, `products`.
+2. In the dashboard, open **SQL Editor**, paste the contents of `supabase/schema.sql`, and click **Run**. This creates the lead/order/catalog tables, a private `artwork` bucket, a separate public `portfolio` bucket, secure RLS policies, payment-binding columns, and the tracking RPC. For an existing database, back it up and use `supabase/migrations/20261125220000_security_remediation.sql` instead of rerunning the fresh-install schema.
 3. Copy `.env.local.example` → `.env.local` and fill in from **Project Settings → API**:
    ```
    NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-   NEXT_PUBLIC_ADMIN_PASSCODE=your-secret-passcode
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
    ```
-4. Restart `npm run dev`. The admin header will show **● Connected to Supabase**.
+   Add `SUPABASE_SERVICE_ROLE_KEY` only as a server-side environment variable when enabling Stripe. Never expose it through a `NEXT_PUBLIC_*` variable.
+4. In **Authentication → Users**, create the owner account. Using the owner-authorized Admin API/SQL step in `GO-LIVE-CHECKLIST.md`, set only that user's boolean `app_metadata.hh4us_admin=true` (never `user_metadata`). In **Authentication → Providers → Email**, disable public signups.
+5. Restart `npm run dev` and sign in at `/admin` with that email and password. Sign out/in after changing the claim so the JWT refreshes.
 
-Every quote request, contact message, gang sheet order, and admin product edit now persists in your database. (When keys are missing, the same code transparently falls back to localStorage so you can demo everything.)
-
-> 🔒 **Security note:** the starter RLS policies allow public read/write for simplicity. Before heavy production use, enable Supabase Auth and tighten the policies in `supabase/schema.sql` so only authenticated admins can read leads and edit products.
+Quote requests, contact messages, gang-sheet/3D orders, and admin catalog edits now persist in Supabase. Without keys, only local development uses browser demo storage; production submissions fail visibly instead of claiming a browser-only save.
 
 ---
 
 ## 🛠️ Admin Panel — `/admin`
 
-Passcode-gated dashboard (set `NEXT_PUBLIC_ADMIN_PASSCODE`; default `hustlehard2026` — change it!).
+Supabase Auth email/password dashboard with session restoration and sign-out. Create the owner in Supabase Authentication, grant `app_metadata.hh4us_admin=true`, and disable public signups. Other authenticated users receive no admin data; there is no public passcode or browser-storage admin bypass.
 
 - **Dashboard stats** — lead counts, new items, total pipeline value
-- **Quotes tab** — every Quote Builder submission with contact links + status workflow (new → contacted → quoted → won/lost)
+- **Quotes tab** — every Quote Builder submission with contact links + status workflow (new → contacted → quoted → won/lost); enter an owner-approved total and save Quoted status before creating a 50% deposit link (the instant estimate is not an approved charge)
 - **Messages tab** — contact form messages (new → replied → closed)
 - **Gang Sheets tab** — orders with full layout breakdown (every design's size/position) + production status (new → printing → shipped → done)
 - **Products tab** — add / edit / hide / delete products **without touching code**. New products appear in the Shop and Home page instantly. Paste an image path (`/images/products/foo.jpg`) or any full image URL, with live preview.
@@ -69,17 +71,19 @@ Passcode-gated dashboard (set `NEXT_PUBLIC_ADMIN_PASSCODE`; default `hustlehard2
 
 Customer-facing DTF sheet designer:
 
-- 22"-wide canvas with inch grid + foot markers (config in `components/GangSheetBuilder.jsx` → `SHEET`)
+- 22"-wide canvas with inch grid + foot markers (shared browser/Stripe config in `lib/gang-sheet-pricing.js` → `SHEET`)
 - Upload multiple PNG/JPG designs (drag & drop supported)
 - Drag to move, gold handle to resize (aspect-locked), rotate 90°, duplicate, delete
 - **Auto-Arrange** — shelf-packing algorithm that packs designs tightly to minimize footage
 - Live pricing: billed by linear foot in half-foot increments with a minimum charge
 - Checkout saves the complete layout to Supabase → shows up in the admin panel ready to print
 
-Production build:
+Verification and production build:
 
 ```bash
+npm test                 # browser/component/schema tests + Node payment tests
 npm run build
+npm audit --omit=dev
 npm start
 ```
 
@@ -113,7 +117,8 @@ lib/
   useDbProducts.js     # Merges starter catalog + admin-added products
 
 supabase/
-  schema.sql           # Paste into Supabase SQL Editor to create tables
+  schema.sql           # Fresh-install schema with secure defaults
+  migrations/          # Reviewed upgrades for an existing database
 
 components/
   Navbar.jsx           # Sticky responsive nav
@@ -202,18 +207,15 @@ Forms already save to Supabase. To also get an email/SMS ping per lead:
 - **Supabase Database Webhooks** → trigger on `INSERT` into `quotes` / `gang_sheets` → point at a [Resend](https://resend.com) email function or Twilio SMS.
 - Or a Supabase **Edge Function** with a `pg_net` trigger for automated customer confirmation emails.
 
-**Design file uploads:** store customer artwork in **Supabase Storage** — create a public `artwork` bucket and wire `UploadPreview`'s `onFile` / the gang sheet images to `supabase.storage.from("artwork").upload(...)`.
+**Design file uploads:** customer artwork is stored in the private `artwork` bucket as `artwork://...` object references. Authenticated admins receive five-minute signed URLs. Public portfolio photos use the separate `portfolio` bucket; never move customer files into it.
 
 ---
 
-## 💳 E-commerce Integration (optional)
+## 💳 Stripe Payments (optional)
 
-**Stripe (recommended for deposits/quick sales):**
-```bash
-npm install stripe @stripe/stripe-js
-```
-- Add `app/api/checkout/route.js` creating a Stripe Checkout Session from a product id + quantity.
-- Add a "Buy Now" button in `QuickViewModal.jsx`. Products in `data/products.js` map 1:1 to Stripe Prices.
+The included integration supports hosted Checkout by default and embedded Checkout as an option. It recomputes the first charge from persisted orders, stores an immutable amount snapshot and idempotency key, reuses the open session on retries, and rotates only expired unpaid sessions or exact sessions with a verified delayed-payment failure. Failed retries keep the immutable amount and receive a new idempotency key. Quote deposit-link creation requires the owner's Supabase Auth claim plus an owner-approved total with Quoted status; the customer pays the resulting hosted link without an account, and only the owner can replace a failed deposit link. Signed webhooks validate the exact bound session and snapshot, record paid or terminally failed states without allowing a stale failure to overwrite a paid order, and let an exact paid event win if it arrives after a failure event. The success page confirms only after that paid binding is durable. Caller-supplied prices/origins are ignored, and paid orders cannot open new sessions.
+
+Follow `GO-LIVE-CHECKLIST.md` before enabling payment buttons. Required server configuration includes `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, and `NEXT_PUBLIC_SITE_URL` (or `APP_URL`). Embedded mode additionally requires `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_STRIPE_EMBEDDED_FORM=true`.
 
 **Shopify-ready:** the product schema mirrors Shopify's — swap `data/products.js` for the Shopify Storefront API (`@shopify/storefront-api-client`) and keep the same `ProductCard`/`ShopGrid` components.
 

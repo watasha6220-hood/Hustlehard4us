@@ -2,11 +2,8 @@
 
 // ============================================================
 //  ADMIN PANEL — /admin
-//  Passcode-gated dashboard for quotes, messages, gang sheet
-//  orders, and product management.
-//  • Set NEXT_PUBLIC_ADMIN_PASSCODE in .env.local (default below)
-//  • Data: Supabase when configured, demo storage otherwise
-//  • For serious security, upgrade to Supabase Auth (see README)
+//  Supabase Auth dashboard for quotes, messages, orders and catalog content.
+//  RLS policies enforce the server-controlled owner claim; this UI is not the security boundary.
 // ============================================================
 
 import { useState, useEffect, useCallback } from "react";
@@ -15,6 +12,10 @@ import ProductsManager from "./ProductsManager";
 import Designs3DManager from "./Designs3DManager";
 import PortfolioManager from "./PortfolioManager";
 import { db, isSupabaseConfigured } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
+import { startCheckout } from "@/lib/stripe-client";
+import { getArtworkUrl } from "@/lib/storage";
+import { isHH4USAdmin } from "@/lib/admin-auth";
 
 // 🇪🇸 badge + one-click Google Translate for Spanish-language leads
 function LangBadge({ lang }) {
@@ -22,6 +23,49 @@ function LangBadge({ lang }) {
   return (
     <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300" title="Customer used the Spanish site — contact them in Spanish">
       🇪🇸 Spanish
+    </span>
+  );
+}
+
+function ApprovedQuoteEditor({ quote, onSaved }) {
+  const [value, setValue] = useState(quote.approved_total ?? "");
+  const [state, setState] = useState("idle");
+
+  const save = async () => {
+    const approvedTotal = Number(value);
+    if (!Number.isFinite(approvedTotal) || approvedTotal < 10 || approvedTotal > 20000) {
+      setState("invalid");
+      return;
+    }
+    setState("working");
+    try {
+      await db.updateQuote(quote.id, { approved_total: approvedTotal, status: "quoted" });
+      setState("saved");
+      await onSaved();
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <input
+        type="number"
+        min="10"
+        max="20000"
+        step="0.01"
+        value={value}
+        onChange={(event) => { setValue(event.target.value); setState("idle"); }}
+        aria-label={`Approved total for ${quote.name}`}
+        placeholder="Approved $"
+        className="input w-28 px-3 py-1 text-xs"
+      />
+      <button type="button" onClick={save} disabled={state === "working"} className="btn-secondary px-3 py-1 text-xs">
+        {state === "working" ? "Saving…" : "Approve quote"}
+      </button>
+      {state === "saved" && <span className="text-xs text-emerald-300">Approved</span>}
+      {state === "invalid" && <span role="alert" className="text-xs text-red-300">Enter $10–$20,000</span>}
+      {state === "error" && <span role="alert" className="text-xs text-red-300">Approval was not saved</span>}
     </span>
   );
 }
@@ -35,34 +79,25 @@ function DepositButton({ quote }) {
   if (!STRIPE_ON) return null;
 
   const send = async () => {
-    const suggested = quote.estimate ? (Number(quote.estimate) / 2).toFixed(2) : "";
-    const input = prompt(
-      `Deposit amount for ${quote.name} ($):\n(estimate is $${Number(quote.estimate || 0).toFixed(2)} — 50% suggested)`,
-      suggested
-    );
-    if (!input) return;
-    const amount = Number(input);
-    if (!Number.isFinite(amount) || amount < 5) { alert("Enter a valid amount ($5 minimum)."); return; }
+    if (quote.status !== "quoted" || !Number.isFinite(Number(quote.approved_total)) || Number(quote.approved_total) < 10) {
+      setState("error");
+      return;
+    }
     setState("working");
     try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "deposit",
-          price: amount,
-          description: `Deposit — ${quote.product} ×${quote.quantity} (${quote.name})`,
-          email: quote.email,
-          orderId: quote.id,
-        }),
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error || !session) throw new Error("Your admin session has expired. Please sign in again.");
+      const data = await startCheckout({
+        kind: "deposit",
+        orderId: quote.id,
+        accessToken: session.access_token,
       });
-      const data = await res.json();
-      if (!data.url) throw new Error(data.error || "failed");
+      if (!data.url) throw new Error("Hosted checkout is required for payment links");
       await navigator.clipboard.writeText(data.url);
       setState("copied");
       setTimeout(() => setState("idle"), 4000);
     } catch (e) {
-      console.error(e);
+      console.error("Deposit link creation failed:", e);
       setState("error");
       setTimeout(() => setState("idle"), 4000);
     }
@@ -78,8 +113,35 @@ function DepositButton({ quote }) {
       {state === "idle" && "💳 Payment link"}
       {state === "working" && "Creating…"}
       {state === "copied" && "✓ Copied! Text it to them"}
-      {state === "error" && "Failed — check Stripe keys"}
+      {state === "error" && "Failed — require approved Quoted total/session"}
     </button>
+  );
+}
+
+function ArtworkLink({ reference, children }) {
+  const [href, setHref] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getArtworkUrl(reference)
+      .then((url) => { if (active) setHref(url); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [reference]);
+
+  return (
+    <a
+      className="font-bold text-gold-400 hover:underline aria-disabled:cursor-wait aria-disabled:opacity-60"
+      href={href || undefined}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-disabled={!href}
+      title={failed ? "Artwork could not be loaded" : undefined}
+      onClick={(e) => { if (!href) e.preventDefault(); }}
+    >
+      {failed ? "📎 Artwork unavailable" : children}
+    </a>
   );
 }
 
@@ -96,8 +158,6 @@ function TranslateLink({ text }) {
     </a>
   );
 }
-
-const PASSCODE = process.env.NEXT_PUBLIC_ADMIN_PASSCODE || "hustlehard2026";
 
 const QUOTE_STATUSES = ["new", "contacted", "quoted", "won", "lost"];
 const MSG_STATUSES = ["new", "replied", "closed"];
@@ -139,8 +199,13 @@ function StatusSelect({ value, options, onChange }) {
 // ------------------------------------------------------------
 export default function AdminPanel() {
   const [authed, setAuthed] = useState(false);
-  const [pass, setPass] = useState("");
-  const [error, setError] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [authChecking, setAuthChecking] = useState(isSupabaseConfigured);
+  const [signingIn, setSigningIn] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const [tab, setTab] = useState("quotes");
   const [quotes, setQuotes] = useState([]);
@@ -151,13 +216,31 @@ export default function AdminPanel() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && sessionStorage.getItem("hh4us_admin") === "1") {
-      setAuthed(true);
-    }
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      const owner = isHH4USAdmin(session?.user);
+      setAuthed(owner);
+      setAccessDenied(Boolean(session) && !owner);
+    });
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!active) return;
+      if (sessionError) setError("We could not verify your admin session. Please try again.");
+      const owner = isHH4USAdmin(data?.session?.user);
+      setAuthed(owner);
+      setAccessDenied(Boolean(data?.session) && !owner);
+      setAuthChecking(false);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [q, m, g, p3, subs] = await Promise.all([
         db.listQuotes(), db.listMessages(), db.listGangSheets(), db.listPrint3d(),
@@ -169,7 +252,8 @@ export default function AdminPanel() {
       setPrint3d(p3);
       setSubscribers(subs);
     } catch (e) {
-      console.error(e);
+      console.error("Admin data load failed:", e);
+      setLoadError("We could not load admin data. Confirm this account has admin access, then try again.");
     } finally {
       setLoading(false);
     }
@@ -179,38 +263,91 @@ export default function AdminPanel() {
     if (authed) load();
   }, [authed, load]);
 
-  const login = (e) => {
+  const login = async (e) => {
     e.preventDefault();
-    if (pass === PASSCODE) {
-      sessionStorage.setItem("hh4us_admin", "1");
-      setAuthed(true);
+    if (signingIn) return;
+    setSigningIn(true);
+    setError("");
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError) {
+      setError("Sign in failed. Check your email and password and try again.");
     } else {
-      setError(true);
+      setPassword("");
+      const owner = isHH4USAdmin(data?.session?.user);
+      setAuthed(owner);
+      setAccessDenied(Boolean(data?.session) && !owner);
     }
+    setSigningIn(false);
+  };
+
+  const logout = async () => {
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) setLoadError("Sign out failed. Please try again.");
+    setAuthed(false);
+    setAccessDenied(false);
   };
 
   // ---------- LOGIN GATE ----------
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <div className="card w-full max-w-md p-8 text-center">
+          <h1 className="heading-md mb-3">Admin requires Supabase Auth</h1>
+          <p className="text-sm text-zinc-400">Configure Supabase and grant the owner user the app_metadata.hh4us_admin claim. Browser storage and public passcodes are never accepted as admin authentication.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authChecking) {
+    return <p className="flex min-h-[70vh] items-center justify-center text-zinc-400" role="status">Checking admin session…</p>;
+  }
+
+  if (accessDenied) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <div className="card w-full max-w-md p-8 text-center">
+          <h1 className="heading-md mb-3">Admin access required</h1>
+          <p className="mb-6 text-sm text-zinc-400">This Supabase user is authenticated but does not have the server-controlled owner claim. No administrative data was loaded.</p>
+          <button type="button" onClick={logout} className="btn-secondary">Sign out</button>
+        </div>
+      </div>
+    );
+  }
+
   if (!authed) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center px-4">
         <form onSubmit={login} className="card w-full max-w-sm p-8" aria-label="Admin login">
           <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-400 font-display text-ink-950">HH</span>
           <h1 className="heading-md mb-1 text-center">Admin Panel</h1>
-          <p className="mb-6 text-center text-sm text-zinc-500">Enter your passcode to continue</p>
-          <label className="label" htmlFor="admin-pass">Passcode</label>
+          <p className="mb-6 text-center text-sm text-zinc-500">Sign in with your owner account</p>
+          <label className="label" htmlFor="admin-email">Email</label>
           <input
-            id="admin-pass"
-            type="password"
+            id="admin-email"
+            type="email"
+            required
+            autoComplete="username"
             className="input"
-            value={pass}
-            onChange={(e) => { setPass(e.target.value); setError(false); }}
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); setError(""); }}
             autoFocus
           />
-          {error && <p role="alert" className="mt-2 text-sm font-semibold text-red-400">Wrong passcode — try again.</p>}
-          <button type="submit" className="btn-primary mt-5 w-full">Unlock <Icon name="arrowRight" className="h-4 w-4" /></button>
-          <p className="mt-4 text-center text-xs text-zinc-600">
-            Set <code className="text-zinc-400">NEXT_PUBLIC_ADMIN_PASSCODE</code> in .env.local
-          </p>
+          <label className="label mt-4" htmlFor="admin-password">Password</label>
+          <input
+            id="admin-password"
+            type="password"
+            required
+            autoComplete="current-password"
+            className="input"
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); setError(""); }}
+          />
+          {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-400">{error}</p>}
+          <button type="submit" disabled={signingIn} className="btn-primary mt-5 w-full disabled:opacity-50">
+            {signingIn ? "Signing in…" : "Sign In"} <Icon name="arrowRight" className="h-4 w-4" />
+          </button>
+          <p className="mt-4 text-center text-xs text-zinc-600">Owner access requires app_metadata.hh4us_admin=true. Public signups must remain disabled.</p>
         </form>
       </div>
     );
@@ -246,6 +383,7 @@ export default function AdminPanel() {
 
   return (
     <div className="container-x py-10 sm:py-14">
+      {loadError && <p role="alert" className="mb-5 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{loadError}</p>}
       {/* Header */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -262,7 +400,7 @@ export default function AdminPanel() {
           <button type="button" onClick={load} className="btn-secondary px-4 py-2 text-sm">↻ Refresh</button>
           <button
             type="button"
-            onClick={() => { sessionStorage.removeItem("hh4us_admin"); setAuthed(false); }}
+            onClick={logout}
             className="btn-ghost px-4 py-2 text-sm"
           >
             Log out
@@ -321,7 +459,8 @@ export default function AdminPanel() {
                         {q.referral ? <> · 🎟 <span className="text-emerald-300">{q.referral}</span></> : null}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <ApprovedQuoteEditor quote={q} onSaved={load} />
                       <DepositButton quote={q} />
                       <StatusSelect value={q.status} options={QUOTE_STATUSES} onChange={async (s) => { await db.updateQuote(q.id, { status: s }); load(); }} />
                     </div>
@@ -331,11 +470,7 @@ export default function AdminPanel() {
                     <a className="hover:text-gold-300" href={`tel:${q.phone}`}>☎ {q.phone}</a>
                     {q.print_method && <span>🖨 {q.print_method}</span>}
                     {q.colors?.length ? <span>🎨 {q.colors.join(", ")}</span> : null}
-                    {q.artwork_url && (
-                      <a className="font-bold text-gold-400 hover:underline" href={q.artwork_url} target="_blank" rel="noopener noreferrer">
-                        📎 View artwork
-                      </a>
-                    )}
+                    {q.artwork_url && <ArtworkLink reference={q.artwork_url}>📎 View artwork</ArtworkLink>}
                   </div>
                   {q.notes && (
                     <p className="mt-3 rounded-lg bg-ink-800 p-3 text-sm text-zinc-300">
@@ -388,9 +523,7 @@ export default function AdminPanel() {
                     <a className="hover:text-gold-300" href={`mailto:${g.email}`}>✉ {g.email}</a>
                     <a className="hover:text-gold-300" href={`tel:${g.phone}`}>☎ {g.phone}</a>
                     {g.artwork_urls?.length ? g.artwork_urls.map((u, i) => (
-                      <a key={u} className="font-bold text-gold-400 hover:underline" href={u} target="_blank" rel="noopener noreferrer">
-                        📎 Design {i + 1}
-                      </a>
+                      <ArtworkLink key={u} reference={u}>📎 Design {i + 1}</ArtworkLink>
                     )) : null}
                   </div>
                   {g.items?.length ? (
@@ -431,11 +564,7 @@ export default function AdminPanel() {
                     <a className="hover:text-gold-300" href={`mailto:${p.email}`}>✉ {p.email}</a>
                     <a className="hover:text-gold-300" href={`tel:${p.phone}`}>☎ {p.phone}</a>
                     <span className="text-zinc-500">{p.mode === "upload" ? "📁 Customer file" : "🏆 Shop design"}</span>
-                    {p.file_url && (
-                      <a className="font-bold text-gold-400 hover:underline" href={p.file_url} target="_blank" rel="noopener noreferrer">
-                        📎 Download model
-                      </a>
-                    )}
+                    {p.file_url && <ArtworkLink reference={p.file_url}>📎 Download model</ArtworkLink>}
                   </div>
                   {p.notes && <p className="mt-3 rounded-lg bg-ink-800 p-3 text-sm text-zinc-300">{p.notes}</p>}
                 </article>

@@ -13,6 +13,7 @@ import { useSpamGuard, HoneypotField } from "@/lib/spam";
 export default function EmailCapture() {
   const [email, setEmail] = useState("");
   const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
   // render immediately (SSR-visible); hide after mount if already subscribed
   const [hidden, setHidden] = useState(false);
   const guard = useSpamGuard(2);
@@ -24,11 +25,15 @@ export default function EmailCapture() {
   const submit = async (e) => {
     e.preventDefault();
     if (guard.isSpam() || !/\S+@\S+\.\S+/.test(email)) return;
+    setError("");
     try {
       await db.subscribe(email, "footer");
       track("subscribed");
-    } catch {
-      /* duplicate email etc. — still show success */
+    } catch (err) {
+      if (err?.code !== "23505") {
+        setError("We could not subscribe you right now. Please try again.");
+        return;
+      }
     }
     localStorage.setItem("hh4us_subscribed", "1");
     setDone(true);
@@ -52,7 +57,7 @@ export default function EmailCapture() {
             <Icon name="check" className="h-5 w-5" /> You&apos;re in! Use code <span className="text-white">HUSTLE10</span> at quote time.
           </p>
         ) : (
-          <form onSubmit={submit} className="flex w-full max-w-md gap-2" aria-label="Subscribe for 10% off">
+          <form onSubmit={submit} className="flex w-full max-w-md flex-wrap gap-2" aria-label="Subscribe for 10% off">
             <HoneypotField value={guard.hp} onChange={guard.setHp} />
             <label htmlFor="sub-email" className="sr-only">Email address</label>
             <input
@@ -65,6 +70,7 @@ export default function EmailCapture() {
               onChange={(e) => setEmail(e.target.value)}
             />
             <button type="submit" className="btn-primary whitespace-nowrap px-6">Claim 10%</button>
+            {error && <p role="alert" className="w-full rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-left text-sm text-red-300">{error}</p>}
           </form>
         )}
       </div>

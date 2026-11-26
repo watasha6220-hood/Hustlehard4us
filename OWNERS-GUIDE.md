@@ -10,7 +10,8 @@ There are **two ways** to change your website:
 
 1. **The Admin Panel** (easiest — use this whenever you can)
    - Go to: **hustlehard4usdesigns.com/admin**
-   - Type your passcode
+   - Sign in with your owner email and password (managed in Supabase Authentication)
+   - Owner access also requires the server-controlled `app_metadata.hh4us_admin=true` claim; setup is in `GO-LIVE-CHECKLIST.md`
    - Changes show up on the website **instantly**
 
 2. **Editing files on GitHub** (for things not in the admin panel)
@@ -116,7 +117,7 @@ Products tab → **Edit** → change the price number → **Save**. Same for
 3D Designs tab.
 
 ## Service prices (t-shirt base price, bulk discounts, gang sheet rate)
-**These use GitHub.** They live in two files:
+**These use GitHub.** Each pricing area has one source file:
 
 **T-shirt / service prices and bulk discounts:**
 1. GitHub → open folders **components** → click file **QuoteWizard.jsx**
@@ -132,13 +133,14 @@ Products tab → **Edit** → change the price number → **Save**. Same for
    ```
 5. Click **Commit changes** (green button). Website updates in ~1 minute.
 
-**Gang sheet price per foot:**
-1. GitHub → **components** → **GangSheetBuilder.jsx** → pencil icon
+**Gang sheet price per foot and minimum:**
+1. GitHub → **lib** → **gang-sheet-pricing.js** → pencil icon
 2. Near the top find:
    ```
    pricePerFoot: 7.99,
+   minimumFeet: 2,
    ```
-   Change the number. **Commit changes.**
+   Change only the numbers. This one file updates both the customer's displayed price and the server-side Stripe charge. **Commit changes.**
 
 **3D printing per-gram rates:**
 1. GitHub → **data** → **printing3d.js** → pencil icon
