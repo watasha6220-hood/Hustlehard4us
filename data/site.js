@@ -36,7 +36,7 @@ export const site = {
 
   social: {
     instagram: "https://instagram.com/hustlehard4usdesigns",
-    facebook: "https://facebook.com/hustlehard4usdesigns",
+    facebook: "https://www.facebook.com/p/Hustlehard4US-Designs-LLC-61572376053596/",
     tiktok: "https://tiktok.com/@hustlehard4usdesigns",
   },
 
