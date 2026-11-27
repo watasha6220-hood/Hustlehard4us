@@ -4,15 +4,19 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Icon from "./Icons";
 import { site } from "@/data/site";
+import { useLocale } from "@/components/LocaleProvider";
+import { uiT } from "@/data/i18n-ui";
 
 /** Floating quick-contact button: WhatsApp, SMS, and Call */
 export default function QuickContact() {
   const [open, setOpen] = useState(false);
+  const locale = useLocale();
+  const t = uiT(locale);
 
   const actions = [
-    { label: "WhatsApp", href: site.whatsappHref, icon: "chat", bg: "bg-[#25D366]" },
-    { label: "Text us", href: site.smsHref, icon: "mail", bg: "bg-sky-500" },
-    { label: "Call now", href: site.phoneHref, icon: "phone", bg: "bg-gold-400" },
+    { key: "whatsapp", label: t.quickContact.whatsapp, href: site.whatsappHref, icon: "chat", bg: "bg-[#25D366]" },
+    { key: "text", label: t.quickContact.text, href: site.smsHref, icon: "mail", bg: "bg-sky-500" },
+    { key: "call", label: t.quickContact.call, href: site.phoneHref, icon: "phone", bg: "bg-gold-400" },
   ];
 
   return (
@@ -21,10 +25,10 @@ export default function QuickContact() {
         {open &&
           actions.map((a, i) => (
             <motion.a
-              key={a.label}
+              key={a.key}
               href={a.href}
-              target={a.label === "WhatsApp" ? "_blank" : undefined}
-              rel={a.label === "WhatsApp" ? "noopener noreferrer" : undefined}
+              target={a.key === "whatsapp" ? "_blank" : undefined}
+              rel={a.key === "whatsapp" ? "noopener noreferrer" : undefined}
               initial={{ opacity: 0, y: 12, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.9 }}
@@ -42,7 +46,7 @@ export default function QuickContact() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label={open ? "Close quick contact menu" : "Open quick contact menu"}
+        aria-label={open ? t.quickContact.closeMenu : t.quickContact.openMenu}
         className="flex h-14 w-14 items-center justify-center rounded-full bg-gold-400 text-ink-950 shadow-glow transition hover:bg-gold-300 active:scale-95"
       >
         <Icon name={open ? "close" : "chat"} className="h-6 w-6" />

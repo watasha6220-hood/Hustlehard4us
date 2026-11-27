@@ -48,7 +48,6 @@ const productMap = {
 
 export default function QuoteWizard({ initialProduct, lang = "en" }) {
   const t = wizardT(lang);
-  const steps = t.steps; // we will override step labels for two-step flow
   const guard = useSpamGuard(4);
   const [step, setStep] = useState(0); // 0 = contact, 1 = details
   const [submitted, setSubmitted] = useState(false);
@@ -153,7 +152,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error("Quote save failed:", err);
-      setError("We could not submit your quote. Your details are still here—please try again or call us.");
+      setError(t.submitError);
     } finally {
       setSaving(false);
     }
@@ -204,11 +203,10 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-3xl" aria-label="Quote request wizard">
+    <form onSubmit={submit} className="mx-auto max-w-3xl" aria-label={t.formLabel}>
       {/* Progress */}
-      <ol className="mb-10 flex items-center justify-between gap-1" aria-label="Quote steps">
-        {/* Step labels: Contact Info, Project Details */}
-        {["Contact Info", "Project Details"].map((label, i) => (
+      <ol className="mb-10 flex items-center justify-between gap-1" aria-label={t.quoteSteps}>
+        {t.steps.map((label, i) => (
           <li key={i} className="flex flex-1 flex-col items-center gap-2">
             <span className="flex w-full items-center">
               <span
@@ -219,7 +217,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                 type="button"
                 onClick={() => i < step && setStep(i)}
                 aria-current={i === step ? "step" : undefined}
-                aria-label={`Step ${i + 1}: ${label}${i < step ? " (completed, click to return)" : ""}`}
+                aria-label={`${t.step} ${i + 1}: ${label}${i < step ? t.completed : ""}`}
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition ${
                   i < step
                     ? "cursor-pointer bg-gold-400 text-ink-950"
@@ -254,13 +252,13 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
             {/* STEP 0 — Contact Info (email & phone) */}
             {step === 0 && (
               <fieldset>
-                <legend className="heading-md mb-2">Contact Information</legend>
+                <legend className="heading-md mb-2">{t.contactInfo}</legend>
                 <p className="mb-6 text-sm text-zinc-400">
-                  We’ll use this to follow up on your quote. No spam, ever.
+                  {t.contactInfoHelp}
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label htmlFor="q-name" className="block mb-2 font-medium text-zinc-300">Full name *</label>
+                    <label htmlFor="q-name" className="block mb-2 font-medium text-zinc-300">{t.fullName}</label>
                     <input
                       id="q-name"
                       required
@@ -268,11 +266,11 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                       value={form.name}
                       onChange={e => set({ name: e.target.value })}
                       className="input w-full placeholder:text-zinc-400"
-                      placeholder="Jordan Rivera"
+                      placeholder={t.namePlaceholder}
                     />
                   </div>
                   <div>
-                    <label htmlFor="q-email" className="block mb-2 font-medium text-zinc-300">Email *</label>
+                    <label htmlFor="q-email" className="block mb-2 font-medium text-zinc-300">{t.email}</label>
                     <input
                       id="q-email"
                       type="email"
@@ -281,11 +279,11 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                       value={form.email}
                       onChange={e => set({ email: e.target.value })}
                       className="input w-full placeholder:text-zinc-400"
-                      placeholder="you@business.com"
+                      placeholder={t.emailPlaceholder}
                     />
                   </div>
                   <div>
-                    <label htmlFor="q-phone" className="block mb-2 font-medium text-zinc-300">Phone *</label>
+                    <label htmlFor="q-phone" className="block mb-2 font-medium text-zinc-300">{t.phone}</label>
                     <input
                       id="q-phone"
                       type="tel"
@@ -294,7 +292,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                       value={form.phone}
                       onChange={e => set({ phone: e.target.value })}
                       className="input w-full placeholder:text-zinc-400"
-                      placeholder="(661) 555-0123"
+                      placeholder={t.phonePlaceholder}
                     />
                   </div>
                 </div>
@@ -306,8 +304,8 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
               <>
                 {/* Product */}
                 <fieldset>
-                  <legend className="heading-md mb-2">What are we printing?</legend>
-                  <p className="mb-6 text-sm text-zinc-400">Pick the product closest to your project.</p>
+                  <legend className="heading-md mb-2">{t.whatPrinting}</legend>
+                  <p className="mb-6 text-sm text-zinc-400">{t.pickProduct}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {Object.entries(PRICING).map(([key, p]) => (
                       <label
@@ -315,8 +313,8 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                         className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition ${form.product === key ? "border-gold-400 bg-gold-400/10" : "border-ink-700 bg-ink-800/50 hover:border-zinc-500"}`}
                       >
                         <span>
-                          <span className="block font-bold text-white">{p.label}</span>
-                          <span className="text-sm text-zinc-500">{lang === "es" ? "desde" : "from"} ${p.base.toFixed(2)} / {p.unit}</span>
+                          <span className="block font-bold text-white">{t.products[key] || p.label}</span>
+                          <span className="text-sm text-zinc-500">{t.from} ${p.base.toFixed(2)} / {t.units[p.unit] || p.unit}</span>
                         </span>
                         <input
                           type="radio"
@@ -333,11 +331,11 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
 
                 {/* Quantity */}
                 <fieldset>
-                  <legend className="heading-md mb-2">How many do you need?</legend>
+                  <legend className="heading-md mb-2">{t.howMany}</legend>
                   <p className="mb-6 text-sm text-zinc-400">
-                    Bulk pricing kicks in automatically — watch your per-unit price drop.
+                    {t.bulkNote}
                   </p>
-                  <label htmlFor="qty">Quantity ({pricing?.unit || "units"})</label>
+                  <label htmlFor="qty">{t.quantityTemplate.replace("{unit}", t.units[pricing?.unit] || t.units.units)}</label>
                   <input
                     id="qty"
                     type="number"
@@ -367,13 +365,13 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                   {estimate && (
                     <div className="mt-8 rounded-xl border border-gold-400/40 bg-gold-400/5 p-5" aria-live="polite">
                       <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gold-400">
-                        Bulk pricing — {estimate.tier.label}
+                        {t.bulkPricing} — {t.tiers[estimate.tier.min] || estimate.tier.label}
                       </p>
                       <p className="text-2xl font-extrabold text-white">
                         ${estimate.unit.toFixed(2)}
-                        <span className="text-sm font-semibold text-zinc-400"> / {pricing.unit}</span>
+                        <span className="text-sm font-semibold text-zinc-400"> / {t.units[pricing.unit] || pricing.unit}</span>
                         <span className="mx-3 text-zinc-600">•</span>
-                        <span className="text-gold-400">${(estimate.unit * estimate.qty).toFixed(2)} total</span>
+                        <span className="text-gold-400">${(estimate.unit * estimate.qty).toFixed(2)} {t.total}</span>
                       </p>
                     </div>
                   )}
@@ -381,13 +379,13 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
 
                 {/* Options */}
                 <fieldset>
-                  <legend className="heading-md mb-2">Colors & options</legend>
+                  <legend className="heading-md mb-2">{t.colorsOptions}</legend>
                   <p className="mb-6 text-sm text-zinc-400">
-                    Select all garment/material colors you want, plus your preferred print method.
+                    {t.colorsSub}
                   </p>
 
-                  <p className="label">Colors</p>
-                  <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Color options">
+                  <p className="label">{t.colorsLabel}</p>
+                  <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t.colorOptionsAria}>
                     {COLOR_OPTIONS.map(c => {
                       const active = form.colors.includes(c);
                       return (
@@ -408,32 +406,32 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
                               : "border-ink-700 text-zinc-300 hover:border-gold-400"
                           }`}
                         >
-                          {c}
+                          {t.colors[c] || c}
                         </button>
                       );
                     })}
                   </div>
 
-                  <label htmlFor="method">Print method</label>
+                  <label htmlFor="method">{t.methodLabel}</label>
                   <select
                     id="method"
                     value={form.printMethod}
                     onChange={e => set({ printMethod: e.target.value })}
                     className="input mb-6"
                   >
-                    <option value="">Choose one (optional)</option>
+                    <option value="">{t.methodPlaceholder}</option>
                     {PRINT_OPTIONS.map(p => (
-                      <option key={p} value={p}>{p}</option>
+                      <option key={p} value={p}>{t.printMethods[p] || p}</option>
                     ))}
                   </select>
 
-                  <label htmlFor="notes">Project notes</label>
+                  <label htmlFor="notes">{t.notesLabel}</label>
                   <textarea
                     id="notes"
                     rows={4}
                     value={form.notes}
                     onChange={e => set({ notes: e.target.value })}
-                    placeholder="Sizes breakdown, deadline, placement (front/back/sleeve), anything else we should know…"
+                    placeholder={t.notesPlaceholder}
                     className="input resize-none"
                   />
                 </fieldset>
@@ -452,7 +450,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
             disabled={step === 0}
             className="btn-secondary disabled:pointer-events-none disabled:opacity-30"
           >
-            <Icon name="arrowLeft" className="h-4 w-4" /> Back
+            <Icon name="arrowLeft" className="h-4 w-4" /> {t.back}
           </button>
 
           {step < 1 ? (
@@ -462,11 +460,11 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
               disabled={!canNext()}
               className="btn-primary disabled:pointer-events-none disabled:opacity-40"
             >
-              Continue <Icon name="arrowRight" className="h-4 w-4" />
+              {t.continue} <Icon name="arrowRight" className="h-4 w-4" />
             </button>
           ) : (
             <button type="submit" disabled={!canNext() || saving} className="btn-primary disabled:pointer-events-none disabled:opacity-40">
-              {saving ? "Submitting…" : "Submit Quote Request"} <Icon name="check" className="h-4 w-4" />
+              {saving ? t.submitting : t.submit} <Icon name="check" className="h-4 w-4" />
             </button>
           )}
         </div>

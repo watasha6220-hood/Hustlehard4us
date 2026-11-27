@@ -6,7 +6,7 @@ import { site } from "@/data/site";
 export const metadata = {
   title: "Cotización Gratis — Impresión Personalizada",
   description:
-    "Cotiza tu proyecto de impresión en 5 pasos: elige el producto, sube tu diseño, cantidad y opciones — estimado al instante. Se habla español.",
+    "Cotiza tu proyecto de impresión en 2 pasos: tus datos y los detalles del proyecto — estimado al instante. Se habla español.",
   alternates: { canonical: `${site.url}/es/cotizar` },
 };
 
@@ -23,7 +23,7 @@ export default function CotizarPage() {
               Cotiza Tu Proyecto en <span className="text-gold-400">2 Minutos</span>
             </h1>
             <p className="mt-5 text-lg text-zinc-400">
-              Cinco pasos rápidos, estimado al instante, sin compromiso.
+              Dos pasos rápidos, estimado al instante, sin compromiso.
               El descuento por volumen se aplica solo.
             </p>
           </Reveal>

@@ -17,8 +17,8 @@ export const metadata = {
 const serviceEs = {
   "custom-t-shirts": { name: "Camisetas Personalizadas", tag: "DTG • Serigrafía • Vinil", desc: "Desde una sola playera hasta líneas completas de ropa — imprimimos camisetas que la gente sí quiere usar." },
   "banners-signs": { name: "Lonas y Letreros", tag: "Cualquier tamaño, interior y exterior", desc: "Lonas de vinil resistentes con ojales, listas para el sol de California. Perfectas para inauguraciones y eventos." },
-  "gang-sheets": { name: "Hojas DTF (Gang Sheets)", tag: "Transfers listos para planchar", desc: "Llena una hoja de 22 pulgadas con todos tus diseños y págala por pie. Colores vivos que aguantan lavadas." },
-  "custom-displays": { name: "Displays para Eventos", tag: "Stands y montajes de marca", desc: "Paredes de fondo, banners retráctiles y manteles con tu logo — llega a tu evento como todo un profesional." },
+  "gang-sheets": { name: "Hojas DTF", tag: "Transfers listos para planchar", desc: "Llena una hoja de 22 pulgadas con todos tus diseños y págala por pie. Colores vivos que aguantan lavadas." },
+  "custom-displays": { name: "Montajes para Eventos", tag: "Montajes de marca", desc: "Paredes de fondo, lonas retráctiles y manteles con tu logo — llega a tu evento como todo un profesional." },
   "embroidery": { name: "Bordado", tag: "Plano y 3D puff", desc: "Gorras, polos, chamarras y más con bordado de calidad comercial. Nada dice calidad como el hilo." },
   "3d-printing": { name: "Impresión 3D", tag: "Desde $0.12/gramo", desc: "Figuras, piezas funcionales, lámparas con tu foto y regalos únicos — impresos aquí en Palmdale." },
   "design-services": { name: "Servicios de Diseño", tag: "Logos y arte listo para imprimir", desc: "¿Tienes la idea pero no el archivo? Nuestros diseñadores crean tu logo y preparan todo para imprimir." },
@@ -72,7 +72,7 @@ export default function HomeEsPage() {
       </section>
 
       {/* SERVICIOS */}
-      <section className="py-20 sm:py-28" aria-label="Nuestros servicios">
+      <section id="servicios" className="py-20 sm:py-28" aria-label="Nuestros servicios">
         <div className="container-x">
           <SectionHeader
             eyebrow="Lo Que Hacemos"
@@ -83,7 +83,7 @@ export default function HomeEsPage() {
             {services.map((s, i) => {
               const t = serviceEs[s.id] || { name: s.name, tag: s.tagline, desc: s.description.split(". ")[0] };
               return (
-                <Reveal key={s.id} delay={i * 0.07}>
+                <Reveal key={s.id} id={`servicio-${s.id}`} delay={i * 0.07}>
                   <Link
                     href="/es/cotizar"
                     className="card group flex h-full flex-col p-6 transition duration-300 hover:-translate-y-1 hover:border-gold-400/60 hover:shadow-glow"

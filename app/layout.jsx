@@ -1,13 +1,11 @@
 import "./globals.css";
 import { Archivo, Archivo_Black } from "next/font/google";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import QuickContact from "@/components/QuickContact";
+import LocaleProvider from "@/components/LocaleProvider";
+import RootHtml from "@/components/RootHtml";
+import SiteChrome from "@/components/SiteChrome";
 import SmoothScroll from "@/components/SmoothScroll";
 import GrainOverlay from "@/components/GrainOverlay";
 import Analytics from "@/components/Analytics";
-import PromoBanner from "@/components/PromoBanner";
-import EmailCapture from "@/components/EmailCapture";
 import { site } from "@/data/site";
 
 // Self-hosted fonts (downloaded at build time, served from our own domain)
@@ -98,30 +96,17 @@ const jsonLd = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${archivoBlack.variable}`}>
-      <body>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-gold-400 focus:px-4 focus:py-2 focus:font-bold focus:text-ink-950"
-        >
-          Skip to content
-        </a>
-        <PromoBanner />
-        <Navbar />
-        <main id="main" role="main">
-          {children}
-        </main>
-        <EmailCapture />
-        <Footer />
-        <QuickContact />
+    <RootHtml className={`${archivo.variable} ${archivoBlack.variable}`}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <LocaleProvider>
+        <SiteChrome>{children}</SiteChrome>
         <SmoothScroll />
         <GrainOverlay />
         <Analytics />
-      </body>
-    </html>
+      </LocaleProvider>
+    </RootHtml>
   );
 }

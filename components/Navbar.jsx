@@ -6,24 +6,40 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import Icon from "./Icons";
 import { site } from "@/data/site";
-
-const links = [
-  { href: "/", label: "Home" },
-  { href: "/services", label: "Services" },
-  { href: "/shop", label: "Shop" },
-  { href: "/work", label: "Our Work" },
-  { href: "/gang-sheet", label: "Gang Sheets" },
-  { href: "/3d-printing", label: "3D Printing" },
-  { href: "/faq", label: "FAQ" },
-  { href: "/blog", label: "Blog" },
-  { href: "/contact", label: "Contact" },
-  { href: "/es", label: "🇲🇽 Español" },
-];
+import { useLocale } from "@/components/LocaleProvider";
+import { uiT } from "@/data/i18n-ui";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
+  const locale = useLocale();
+  const t = uiT(locale);
+  const links = locale === "es"
+    ? [
+        { href: "/es", label: t.navbar.links.home },
+        { href: "/es#servicios", label: t.navbar.links.services },
+        { href: "/shop", label: t.navbar.links.shop },
+        { href: "/work", label: t.navbar.links.work },
+        { href: "/gang-sheet", label: t.navbar.links.gangSheets },
+        { href: "/3d-printing", label: t.navbar.links.printing3d },
+        { href: "/faq", label: t.navbar.links.faq },
+        { href: "/blog", label: t.navbar.links.blog },
+        { href: "/contact", label: t.navbar.links.contact },
+        { href: "/", label: t.navbar.links.english },
+      ]
+    : [
+        { href: "/", label: t.navbar.links.home },
+        { href: "/services", label: t.navbar.links.services },
+        { href: "/shop", label: t.navbar.links.shop },
+        { href: "/work", label: t.navbar.links.work },
+        { href: "/gang-sheet", label: t.navbar.links.gangSheets },
+        { href: "/3d-printing", label: t.navbar.links.printing3d },
+        { href: "/faq", label: t.navbar.links.faq },
+        { href: "/blog", label: t.navbar.links.blog },
+        { href: "/contact", label: t.navbar.links.contact },
+        { href: "/es", label: t.navbar.links.spanish },
+      ];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -42,9 +58,9 @@ export default function Navbar() {
           : "bg-transparent"
       }`}
     >
-      <nav aria-label="Main navigation" className="container-x flex h-16 items-center justify-between sm:h-20">
+      <nav aria-label={t.navbar.ariaLabel} className="container-x flex h-16 items-center justify-between sm:h-20">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-3" aria-label={`${site.name} home`}>
+        <Link href={locale === "es" ? "/es" : "/"} className="flex items-center gap-3" aria-label={`${site.name} ${t.navbar.homeAria}`}>
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gold-400 font-display text-sm text-ink-950">
             HH
           </span>
@@ -76,12 +92,12 @@ export default function Navbar() {
         </ul>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <a href={site.phoneHref} className="btn-ghost text-sm" aria-label={`Call ${site.phone}`}>
+          <a href={site.phoneHref} className="btn-ghost text-sm" aria-label={`${t.navbar.callAria} ${site.phone}`}>
             <Icon name="phone" className="h-4 w-4" />
             {site.phone}
           </a>
-          <Link href="/quote" className="btn-primary px-5 py-2.5 text-sm">
-            Get a Quote
+          <Link href={locale === "es" ? "/es/cotizar" : "/quote"} className="btn-primary px-5 py-2.5 text-sm">
+            {t.navbar.quote}
           </Link>
         </div>
 
@@ -91,7 +107,7 @@ export default function Navbar() {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="mobile-menu"
-          aria-label={open ? "Close menu" : "Open menu"}
+          aria-label={open ? t.navbar.closeMenu : t.navbar.openMenu}
           className="rounded-lg p-2 text-zinc-200 hover:bg-ink-700 lg:hidden"
         >
           <Icon name={open ? "close" : "menu"} className="h-6 w-6" />
@@ -126,10 +142,10 @@ export default function Navbar() {
               ))}
               <li className="mt-2 flex gap-3 px-4 pb-2">
                 <a href={site.phoneHref} className="btn-secondary flex-1 py-3 text-sm">
-                  <Icon name="phone" className="h-4 w-4" /> Call
+                  <Icon name="phone" className="h-4 w-4" /> {t.navbar.call}
                 </a>
-                <Link href="/quote" className="btn-primary flex-1 py-3 text-sm">
-                  Get a Quote
+                <Link href={locale === "es" ? "/es/cotizar" : "/quote"} className="btn-primary flex-1 py-3 text-sm">
+                  {t.navbar.quote}
                 </Link>
               </li>
             </ul>

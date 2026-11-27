@@ -48,6 +48,8 @@ export const site = {
   promo: {
     text: "Grand Opening Special — 10% off your first order with code HUSTLE10",
     href: "/quote",
+    textEs: "Oferta de Inauguración — 10% de descuento en tu primer pedido con el código HUSTLE10",
+    hrefEs: "/es/cotizar",
   },
 
   trustBadges: [
