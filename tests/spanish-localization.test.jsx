@@ -140,7 +140,7 @@ describe("Spanish localization", () => {
 
     const promo = screen.getByRole("region", { name: "Promoción Actual" });
     expect(promo).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Oferta de Inauguración/ })).toHaveAttribute("href", "/es/cotizar");
+    expect(screen.getByRole("link", { name: /Ofertas para el primer pedido/ })).toHaveAttribute("href", "/es/cotizar");
     expect(screen.getByRole("button", { name: "Descartar promoción" })).toBeInTheDocument();
   });
 
@@ -176,9 +176,9 @@ describe("Spanish localization", () => {
     mockPathname.value = "/es";
     renderWithLocale(<EmailCapture />);
 
-    expect(screen.getByRole("heading", { name: "Obtén 10% de descuento en tu primer pedido" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recibe Ofertas de Primer Pedido y Novedades" })).toBeInTheDocument();
     expect(screen.getByLabelText("Correo electrónico")).toHaveAttribute("placeholder", "tu@correo.com");
-    expect(screen.getByRole("button", { name: "Obtener 10%" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Avísame" })).toBeInTheDocument();
   });
 
   it("renders the quick-contact actions in Spanish", () => {
@@ -220,9 +220,9 @@ describe("Spanish localization", () => {
     );
 
     expect(screen.getByRole("region", { name: "Current promotion" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Get 10% Off Your First Order" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Get First-Order Offers and Specials" })).toBeInTheDocument();
     expect(screen.getByLabelText("Email address")).toHaveAttribute("placeholder", "you@email.com");
-    expect(screen.getByRole("button", { name: "Claim 10%" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep Me Posted" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Quick Links" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open quick contact menu" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Get a Quote" }).every((link) => link.getAttribute("href") === "/quote")).toBe(true);

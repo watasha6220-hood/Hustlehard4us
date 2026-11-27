@@ -11,7 +11,7 @@ Production website for a custom printing shop in Palmdale, California. It is bui
 ## Current features
 
 - Storefront pages for services, products, recent work, FAQs, service areas, and blog articles
-- Quote builder, contact form, email capture, order tracking, and Spanish quote pages
+- Quote builder, contact form, email capture, order tracking, Spanish landing and quote journey, and localized shared chrome
 - DTF gang-sheet builder with canvas editing, automatic layout, live pricing, and persisted orders
 - Interactive 3D-printing configurator and design previews
 - Supabase-backed forms, product catalog, portfolio, subscribers, order status, and private artwork storage
@@ -25,6 +25,7 @@ Production form submissions require Supabase. In local development, form records
 
 - [`OWNERS-GUIDE.md`](OWNERS-GUIDE.md): everyday site updates for the owner
 - [`GO-LIVE-CHECKLIST.md`](GO-LIVE-CHECKLIST.md): account, database, payment, and security checks
+- [`SECURITY-INCIDENT.md`](SECURITY-INCIDENT.md): credential rotation and authorized Git-history cleanup runbook
 - [`HOW-TO-SAVE.md`](HOW-TO-SAVE.md): legacy backup and ownership reference
 - [`data/site.js`](data/site.js): shared business details and social links
 

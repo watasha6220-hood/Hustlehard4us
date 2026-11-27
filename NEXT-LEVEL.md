@@ -1,98 +1,105 @@
-# 🚀 Next-Level Roadmap — honest audit & what's still missing
+# Next-level roadmap: current audit and remaining work
 
-Ranked by impact for a Palmdale print shop. ⚡ = quick win · 💰 = direct revenue · 🔒 = protects the business
+Reviewed on 2026-11-27 against commit `81122b4` and the live production site. This replaces the earlier roadmap, which predated much of the recovery work.
 
----
+Status labels:
 
-## TIER 1 — I'd do these next (biggest gaps)
+- **SHIPPED:** implemented and deployed.
+- **CODE READY:** implemented in the repository, but the live service still needs owner-authorized setup or verification.
+- **PARTIAL:** part of the workflow exists; the customer-facing flow is incomplete.
+- **NOT STARTED:** no implementation was found.
 
-### 1. 💰 Spanish version of the site (huge for Palmdale)
-Palmdale/Lancaster is majority-Hispanic — a proper **/es** version (not Google
-Translate widget) doubles the addressable local market. Nobody else's local
-print shop site will have it done well. Next.js i18n + a `data/es.js`
-translations file keeps it maintainable. Also: "Se habla español" badge in
-the header/footer even before the full translation ships.
+## Current handoff
 
-### 2. 💰 "Recent Work" portfolio page (admin-fed)
-The single biggest trust gap right now: the site has AI product mockups but no
-**proof of real jobs**. Add a `portfolio` table + admin tab → owner snaps a
-photo of every finished order from their phone, adds one line ("50 tees for
-XYZ Trucking"), it appears in a filterable gallery. Fresh content weekly =
-trust + SEO + Instagram material from one photo.
+- The scoped Spanish journey shipped in `81122b4c38a91d50964a6af92f8f99ec005e2d62` and was pushed to `origin/master`.
+- Vercel Production deployment `8100372657` completed successfully.
+- `/es` and `/es/cotizar` are live with Spanish shared chrome, a Spanish quote workflow, and `lang="es"`.
+- English routes remain English. Other storefront sections were intentionally left outside the Spanish scope.
+- Conversion and source-tree security remediation are **CODE READY** in this branch and are not yet deployed: the quote wizard renders its honeypot, quote-step completion events exist, automatic-discount claims are gone, the Supabase helper is environment-only, and customer-facing phone references are current.
+- `SECURITY-INCIDENT.md` documents credential rotation and the separately authorized Git-history cleanup. Rotation, log review, and history cleanup remain owner actions.
+- The detailed implementation ledger is `.superpowers/sdd/2026-11-26-spanish-localization/progress.md`. That directory is locally ignored, so this file is the tracked handoff and roadmap.
 
-### 3. 🔒 Supabase Auth on /admin + locked-down RLS
-Implemented in the recovery source: email+password Supabase Auth, owner-claim
-admin reads/updates, public insert-only lead policies, private customer artwork,
-and a narrow tracking RPC. The remaining launch gate is applying the reviewed
-migration and Auth settings to the live project with owner authorization.
+## Critical security issue — containment outstanding
 
-### 4. 🔒 Spam protection on all forms
-Public forms + open insert policies = bot spam eventually. Cheap fixes that
-don't annoy humans: honeypot field (invisible to people, bots fill it),
-minimum-time-to-submit check, and Cloudflare Turnstile (free, invisible
-CAPTCHA) on the quote/contact forms.
+The published `HEAD` and Git history contain a tracked `supabase_hardening.ps1` with live-looking Supabase access and owner-account credentials. The values are not reproduced in this document. The GitHub repository is public, so the credentials must be treated as compromised even if they appear old.
 
-### 5. 💰 Stripe deposits & payments
-"Pay 50% deposit to lock in your order" converts approved quotes into
-committed orders. Stripe has no monthly fee. Flow: admin enters an approved
-total and marks a quote "quoted" → customer gets a payment link → the signed
-webhook records `payment_status=paid` without changing the owner's quote
-workflow status. Also enables instant full payment for gang sheets and
-flat-priced 3D items (they're already exact prices).
+The current working tree replaces those literals with required environment variables and removes the owner-account block. It also adds `SECURITY-INCIDENT.md`, but that current-tree remediation does not invalidate the historical values.
 
----
+Remaining owner response:
 
-## TIER 2 — strong upgrades once Tier 1 is live
+1. Revoke or rotate the Supabase access token and owner password.
+2. Review Supabase access and audit logs for unauthorized use.
+3. Keep replacement credentials only in the local environment or an approved secret store.
+4. With explicit owner authorization, rewrite the Git history that contains the exposed values and coordinate the force-push.
+5. Verify a fresh clone, all rewritten refs, and release artifacts contain no exposed values.
 
-### 6. 💰 Customer order tracking page
-`/track` — enter email + order number → see status (the admin statuses
-already exist: printing → ready → done). Cuts "is my order ready?" calls
-and looks incredibly professional for a local shop.
+Deleting or sanitizing the file in a new commit does not remove it from Git history. Rotation is required even after history cleanup.
 
-### 7. ⚡ Admin image uploads (no more file paths)
-Right now adding a product/design photo means dropping a file in the code
-folder or pasting a URL. Add an upload button in the admin editors that
-pushes straight to Supabase Storage and fills the URL automatically —
-owner manages everything from a phone, zero code folder access.
+## Priorities
 
-### 8. 💰 Email capture + simple follow-ups
-A "10% off your first order" popup/footer signup feeding a `subscribers`
-table. Even without fancy automation, the owner gets a list to blast when
-there's a slow week ("Gang sheet special this Friday"). Resend can send the
-campaigns free at this volume.
+| Rank | Status | Finding | Next action |
+|---:|---|---|---|
+| 1 | **CRITICAL** | The current tree no longer embeds the exposed credential values, but the published `HEAD` and Git history still do. | Revoke the token, reset the owner password, review access logs, then complete the separately authorized history cleanup. |
+| 2 | **CODE READY** | Portfolio, Auth/RLS, order tracking, Stripe, Resend, and Clarity depend on external setup that the repository cannot prove is live. | Run the owner-authorized checks in `GO-LIVE-CHECKLIST.md` and record the results. |
+| 3 | **PARTIAL** | Homepage testimonials are static starter records. There is no verified Google-review source, date, or link. | Replace them with owner-verified reviews or label them clearly as sample content. |
+| 4 | **PARTIAL** | Spam guards cover contact, subscriber, gang-sheet, 3D, and quote forms. The quote wizard now renders its honeypot and retains its minimum-time check. | Add server-side validation and rate limiting. Turnstile is still optional. |
+| 5 | **PARTIAL** | Automatic 10% and `HUSTLE10` claims are removed. Subscriber capture remains, but campaigns and follow-ups do not exist. | Add a simple campaign workflow without promising an unvalidated automatic discount. |
+| 6 | **PARTIAL** | Quote-step completion events now exist. Clarity and GA4 hooks remain, but the app bootstraps Clarity only and does not record quote-step abandonment. | Configure Clarity, add GA4 with consent handling, and record abandonment if needed. |
+| 7 | **PARTIAL** | Portfolio photos upload directly to Storage. Product and 3D-design editors still require a pasted repository path or URL. | Reuse the Storage upload flow for products and 3D designs. |
+| 8 | **PARTIAL** | Referral fields exist in the data model but are not shown to customers. Codes, rewards, and redemption are absent. | Add customer attribution and the repeat-order reward flow if referrals become a priority. |
+| 9 | **PARTIAL** | Gang-sheet DPI checks and draft autosave work, but the generic quote upload path lacks them. Tracking uses email only. | Extend upload validation and add an optional human-readable order reference. |
+| 10 | **SHIPPED FOR SCOPE** | `/es`, `/es/cotizar`, localized shared chrome, and the two-step quote flow are live. | Keep the current scope. Expand Spanish to other storefront sections only if customer data justifies it. |
 
-### 9. ⚡ Google Reviews on the site
-Once the Google Business Profile has real reviews, replace/augment the
-static testimonials with actual Google reviews (name + star + date +
-"posted on Google"). Far more persuasive than site-hosted quotes.
+## Status of the previous Tier 1 roadmap
 
-### 10. 💰 Referral / repeat-customer hook
-Print business is repeat business. Simplest version: after an order is
-marked "done", the confirmation email includes "$10 off your next order +
-$10 for any friend you send." Track with a code field on quotes.
+| # | Item | Status | Current state | Remaining work |
+|---:|---|---|---|---|
+| 1 | Spanish site | **SHIPPED FOR SCOPE** | Spanish landing page, quote route, shared chrome, document language, metadata, and service anchors are live. | Other linked sections remain English. |
+| 2 | Admin-fed portfolio | **CODE READY** | Portfolio table, RLS, admin CRUD, phone upload, owner guide, and filterable gallery are implemented. Live `/work` still showed sample entries. | Configure Supabase/Storage/owner access and publish real finished-job photos. |
+| 3 | Supabase Auth and RLS | **CODE READY** | Email/password auth, server-controlled owner claim, owner-only admin policies, insert-only public lead policies, private artwork, and narrow tracking access are implemented. | Apply and verify the migration, owner account, signup setting, and live policies. |
+| 4 | Spam protection | **PARTIAL** | Honeypot and minimum-time checks now cover the quote form and most other forms. | Add server-side validation and rate limiting. Turnstile is optional. |
+| 5 | Stripe payments | **CODE READY** | Quote deposits, gang-sheet and 3D checkout, server-side pricing, signed webhooks, and durable payment binding are implemented. The feature flag defaults off. | Complete the production schema, secrets, webhook, test matrix, and feature-flag rollout. |
 
----
+## Status of the previous Tier 2 roadmap
 
-## TIER 3 — polish & scale
+| # | Item | Status | Current state | Remaining work |
+|---:|---|---|---|---|
+| 6 | Order tracking | **CODE READY** | `/track` searches quotes, gang sheets, and 3D orders and shows status. It accepts email only. | Verify the live RPC. Add an optional order/reference number if customers need it. |
+| 7 | Admin image uploads | **PARTIAL** | Portfolio uploads work from a phone. Product and 3D editors still use pasted paths or URLs. | Add direct uploads to both editors and remove the copy-URL workaround from the owner guide. |
+| 8 | Email capture and follow-ups | **PARTIAL** | Footer capture, subscriber persistence, spam checks, success state, and admin CSV export work. The copy now makes no unvalidated automatic-discount promise. | Add campaigns and order follow-ups. |
+| 9 | Google Reviews | **NOT STARTED** | The homepage uses static testimonials without Google attribution. | Add verified review name, rating, date, and source link. Start manually before adding an API. |
+| 10 | Referral and repeat-customer hook | **PARTIAL** | Referral data plumbing exists in quotes and the admin panel. Customers cannot use it. | Render the field, accept `?ref=` attribution, create codes, and define rewards and redemption. |
 
-- **DTF file checker** — client-side DPI/size validation warns customers
-  about blurry uploads *before* ordering (fewer bad-art disputes)
-- **Gang sheet draft saving** — localStorage autosave so customers don't
-  lose 20 minutes of layout work; "email me my draft" for follow-up leads
-- **PWA / add-to-home-screen** — one manifest file; repeat customers open
-  the site like an app
-- **Blog for SEO** — 2 posts/month: "DTG vs screen print for your brand,"
-  "How to prep files for DTF" — owns the how-to searches locally
-- **Gift cards** — sells itself around holidays; Stripe makes this easy
-- **next/font self-hosting** — kill the render-blocking Google Fonts import
-  (small, real Lighthouse gain)
-- **Seasonal promo banner** — one line in `data/site.js` drives a
-  dismissible top bar ("⚡ 20% off banners through Friday")
-- **Conversion events in Clarity/GA4** — track quote-started vs completed,
-  find exactly where people bail
+## Status of the previous Tier 3 list
 
----
+| Item | Status | Current state | Remaining work |
+|---|---|---|---|
+| DTF file checker | **PARTIAL** | Gang-sheet uploads calculate DPI and warn below 150 DPI. | Extend size and image checks to the general quote upload path. |
+| Gang-sheet draft saving | **PARTIAL** | Layout items autosave and restore from `localStorage`. | Save contact details, handle image-heavy quota failures, and add an email-my-draft action if needed. |
+| PWA/add-to-home-screen | **PARTIAL** | A manifest is linked. | Supply correct 192 and 512 icons, add an Apple touch icon, and add a service worker only if offline use matters. |
+| Blog for SEO | **SHIPPED** | Four complete posts, metadata, Article JSON-LD, routes, and sitemap entries exist. | Maintain a publishing cadence. An admin CMS is optional. |
+| Gift cards | **NOT STARTED** | No issuance, balance, redemption, expiry, refund, or fulfillment flow exists. | Defer until seasonal demand justifies the workflow. Stripe payment collection is only one part of it. |
+| `next/font` self-hosting | **SHIPPED** | Archivo and Archivo Black are self-hosted at build time. | None. |
+| Seasonal promo banner | **SHIPPED** | A dismissible banner reads from `data/site.js`, with separate English and Spanish copy and links. | Keep the dates manual or add date rules. Update both locale fields when editing it. |
+| Conversion events | **PARTIAL** | Quote, order, contact, subscription, payment, and quote-step completion events use a shared helper. | Configure Clarity, add GA4 bootstrap and consent handling, and track quote-step abandonment if needed. |
 
-## My pick if you say "just do it": 
-**#1 Spanish + #2 Portfolio + #3 Auth + #4 spam protection** — two revenue
-plays and two protection plays, all free, all doable right here.
+## Documentation and content drift
+
+- `README.md` describes the Spanish landing page and shared chrome and links the credential-incident runbook.
+- `OWNERS-GUIDE.md` explains the `textEs` and `hrefEs` promo fields so an English-only edit cannot leave an old Spanish promotion live. Its example now matches the current promotion and warns that a displayed code is not applied automatically.
+- Customer-facing phone references are consistent now: both `supabase/functions/notify-lead/index.ts` templates, the FAQ answers, and the contact metadata use the current business phone. The canonical value remains in `data/site.js`.
+- `supabase_hardening.ps1` now reads credentials from the process environment. The published `HEAD` and Git history still require credential rotation and separately authorized cleanup.
+- `UPGRADES.md` is a historical upgrade list. Portfolio, Auth, artwork storage, email capture, fonts, and several other items now have repository implementations.
+- `GO-LIVE-CHECKLIST.md` remains the authoritative list for external Supabase, Resend, Tawk.to, Clarity, Stripe, and deployment gates.
+
+## Recommended sequence
+
+1. Revoke the exposed Supabase token, reset the owner password, and investigate their use.
+2. Complete the separately authorized Git-history cleanup, then verify a fresh clone and release artifacts.
+3. Complete and document the live configuration audit. Keep Stripe disabled until its full test matrix passes.
+4. Replace or clearly label the static testimonials, then add genuine Google reviews as they arrive.
+5. Add server-side quote validation and rate limiting; Turnstile remains optional.
+6. Finish the analytics funnel and direct product-image uploads.
+7. Add referrals and repeat-order rewards if the owner wants that business loop.
+8. Close the smaller upload, tracking, draft-saving, and PWA gaps.
+9. Treat gift cards and full-site Spanish as separate projects with their own scope.

@@ -11,7 +11,7 @@ export const faqs = [
   },
   {
     q: "What's your turnaround time?",
-    a: "Most orders finish in 3–5 business days. DTF gang sheets ship in about 48 hours. Need it faster? Rush service is available on most jobs — call (213) 841-3068 and we'll shoot you straight about what's possible for your deadline.",
+    a: "Most orders finish in 3–5 business days. DTF gang sheets ship in about 48 hours. Need it faster? Rush service is available on most jobs — call (661) 480-5275 and we'll shoot you straight about what's possible for your deadline.",
   },
   {
     q: "Do you have order minimums?",
@@ -55,7 +55,7 @@ export const faqs = [
   },
   {
     q: "How do I get a quote?",
-    a: "Three ways: use the online Quote Builder for an instant estimate in about 2 minutes, call or text (213) 841-3068, or message us on WhatsApp. We respond within one business day — usually much faster.",
+    a: "Three ways: use the online Quote Builder for an instant estimate in about 2 minutes, call or text (661) 480-5275, or message us on WhatsApp. We respond within one business day — usually much faster.",
   },
   {
     q: "Do you offer bulk or wholesale pricing for resellers?",

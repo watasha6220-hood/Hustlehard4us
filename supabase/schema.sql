@@ -101,7 +101,7 @@ create table if not exists portfolio (
 alter table portfolio enable row level security;
 create policy "public read portfolio" on portfolio for select using (true);
 
--- Email subscribers ("10% off first order" capture)
+-- Email subscribers
 create table if not exists subscribers (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),

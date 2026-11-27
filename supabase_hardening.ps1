@@ -1,29 +1,36 @@
 # -----------------------------------------------------------------
-# supabase_hardening.ps1 – One‑click Supabase hardening
+# supabase_hardening.ps1 - Apply the reviewed Supabase hardening
 # -----------------------------------------------------------------
-# 1️⃣ Set the required environment variables (access token & project ref)
-$Env:SUPABASE_ACCESS_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtaXVtdmpxcXhpa2diYWFlYW9tIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MzAwNDE3OCwiZXhwIjoyMDk4NTgwMTc4fQ.DawzYFP-Cf2Z3a21tA71DJtnDu8vOpfgu7QvzNnCpNI"
-$Env:SUPABASE_PROJECT_REF = "vmiumvjqqxikgbaaeaom"
+# Credentials must be supplied through the process environment and
+# must never be committed to this repository.
+#
+# Required environment variables:
+#   SUPABASE_ACCESS_TOKEN  Supabase personal access token
+#   SUPABASE_PROJECT_REF   Target Supabase project reference
+# -----------------------------------------------------------------
 
-# 2️⃣ Link the local folder to the remote Supabase project (creates .supabase/config)
+$ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($Env:SUPABASE_ACCESS_TOKEN)) {
+  throw "SUPABASE_ACCESS_TOKEN is required. Set it in your local environment before running this script."
+}
+
+if ([string]::IsNullOrWhiteSpace($Env:SUPABASE_PROJECT_REF)) {
+  throw "SUPABASE_PROJECT_REF is required. Set it in your local environment before running this script."
+}
+
+if (-not (Get-Command supabase -ErrorAction SilentlyContinue)) {
+  throw "The Supabase CLI is required. Install it and confirm that `supabase --version` works."
+}
+
 supabase link --project-ref $Env:SUPABASE_PROJECT_REF
+if ($LASTEXITCODE -ne 0) {
+  throw "Supabase project linking failed."
+}
 
-# 3️⃣ Push the migration file that contains the hardening policies
 supabase db push
+if ($LASTEXITCODE -ne 0) {
+  throw "Supabase database push failed."
+}
 
-# -----------------------------------------------------------------
-# OPTIONAL – add the owner user via the Supabase Auth REST endpoint.
-# This step uses the service‑role key (same token above) and requires curl.
-# Uncomment the block below if you want the script to create the user automatically.
-# -----------------------------------------------------------------
-<# 
-$ownerEmail    = "watasha620@gmail.com"
-$ownerPassword = "hu$tlehard"
-
-curl -X POST "https://$Env:SUPABASE_PROJECT_REF.supabase.co/auth/v1/signup" `
-     -H "apikey: $Env:SUPABASE_ACCESS_TOKEN" `
-     -H "Content-Type: application/json" `
-     -d "{ `"email`": `"$ownerEmail`", `"password`": `"$ownerPassword`" }"
-#>
-
-Write-Host "`nSupabase hardening complete. Verify the owner can sign in and that public sign‑ups are disabled in the dashboard."
+Write-Host "`nSupabase hardening migration applied. Verify the owner can sign in, public sign-ups are disabled, and the reviewed RLS policies are active."

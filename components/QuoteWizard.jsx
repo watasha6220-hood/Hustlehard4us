@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Icon from "./Icons";
 import UploadPreview from "./UploadPreview";
@@ -50,6 +50,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
   const t = wizardT(lang);
   const guard = useSpamGuard(4);
   const [step, setStep] = useState(0); // 0 = contact, 1 = details
+  const stepOneTracked = useRef(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -112,6 +113,15 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
     );
   };
 
+  const advanceToDetails = () => {
+    if (!canNext()) return;
+    if (!stepOneTracked.current) {
+      track("quote_step_1_completed");
+      stepOneTracked.current = true;
+    }
+    setStep(1);
+  };
+
   const [saving, setSaving] = useState(false);
 
   const submit = async e => {
@@ -147,6 +157,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
         estimate: estimate ? Number(estimate.total.toFixed(2)) : null,
         status: "new",
       });
+      track("quote_step_2_completed");
       track("quote_submitted");
       setSubmitted(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -204,6 +215,8 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl" aria-label={t.formLabel}>
+      <HoneypotField value={guard.hp} onChange={guard.setHp} />
+
       {/* Progress */}
       <ol className="mb-10 flex items-center justify-between gap-1" aria-label={t.quoteSteps}>
         {t.steps.map((label, i) => (
@@ -456,7 +469,7 @@ export default function QuoteWizard({ initialProduct, lang = "en" }) {
           {step < 1 ? (
             <button
               type="button"
-              onClick={() => canNext() && setStep(s => s + 1)}
+              onClick={advanceToDetails}
               disabled={!canNext()}
               className="btn-primary disabled:pointer-events-none disabled:opacity-40"
             >

@@ -1,6 +1,6 @@
 "use client";
 
-// "10% off your first order" email capture — sits above the footer.
+// First-order offers email capture — sits above the footer.
 // Saves to subscribers table (Supabase or demo storage), remembers
 // subscription in localStorage so it doesn't nag repeat visitors.
 
@@ -56,7 +56,7 @@ export default function EmailCapture() {
         </div>
         {done ? (
           <p className="flex items-center gap-2 rounded-xl border border-gold-400/40 bg-gold-400/10 px-6 py-3.5 font-bold text-gold-300" role="status">
-            <Icon name="check" className="h-5 w-5" /> {t.email.success} <span className="text-white">HUSTLE10</span> {t.email.successSuffix}
+            <Icon name="check" className="h-5 w-5" /> {t.email.success}
           </p>
         ) : (
           <form onSubmit={submit} className="flex w-full max-w-md flex-wrap gap-2" aria-label={t.email.formLabel}>

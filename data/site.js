@@ -46,9 +46,9 @@ export const site = {
 
   // Promo bar — set text: "" to hide. Shown at the very top of every page.
   promo: {
-    text: "Grand Opening Special — 10% off your first order with code HUSTLE10",
+    text: "First-order offers and print specials — ask us about current pricing",
     href: "/quote",
-    textEs: "Oferta de Inauguración — 10% de descuento en tu primer pedido con el código HUSTLE10",
+    textEs: "Ofertas para el primer pedido y promociones de impresión — pregúntanos por los precios actuales",
     hrefEs: "/es/cotizar",
   },
 

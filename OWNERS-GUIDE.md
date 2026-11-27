@@ -154,35 +154,41 @@ goes back to how it was.
 
 ---
 
-# 4. 🏷️ How to Turn the 10% Sale Banner On or Off
+# 4. 🏷️ How to Change the Promotion Banner
 
-The gold bar at the top of every page. **This uses GitHub** — it's one line.
+The gold bar at the top of every page uses GitHub. It has separate English and
+Spanish copy and links, so update all four fields together.
 
 1. Go to GitHub → open folders **data** → click the file **site.js**
 2. Click the **pencil icon** (✏️) to edit
 3. Find this part (near the top):
    ```
    promo: {
-     text: "Grand Opening Special — 10% off your first order with code HUSTLE10",
+     text: "First-order offers and print specials — ask us about current pricing",
      href: "/quote",
+     textEs: "Ofertas para el primer pedido y promociones de impresión — pregúntanos por los precios actuales",
+     hrefEs: "/es/cotizar",
    },
    ```
 
-**To REMOVE the banner:** delete the words between the quotes so it says:
+**To REMOVE the banner:** set both `text` and `textEs` to empty strings:
    ```
    text: "",
+   textEs: "",
    ```
-   (Keep the quotes! Empty quotes = no banner.)
+   Keep the quotes. You can leave the link fields unchanged.
 
-**To CHANGE the sale:** type new words between the quotes:
-   ```
-   text: "Holiday Special — 15% off hoodies through Friday!",
-   ```
+**To CHANGE the promotion:** update both `text` fields and both link fields so
+the English and Spanish banners show the same offer and point to the correct page.
 
-**To BRING IT BACK later:** just type words between the quotes again.
+**To BRING IT BACK later:** restore both text fields.
 
 4. Click **Commit changes** (green button)
 5. Wait ~1 minute, refresh the site
+
+The banner changes the message only. If you add a discount code to the message,
+it is not applied automatically to the quote total, so confirm the price before
+promising that the code will reduce the final amount.
 
 ---
 
@@ -193,7 +199,7 @@ The gold bar at the top of every page. **This uses GitHub** — it's one line.
 | Store hours, phone, address, social links | **data/site.js** |
 | Customer reviews on home page | **data/testimonials.js** |
 | FAQ questions and answers | **data/faqs.js** |
-| Sale banner | **data/site.js** (see above) |
+| Promotion banner | **data/site.js** (see above) |
 | Blog articles | **data/posts.js** |
 
 Same steps every time: open the file → pencil icon → change the **words

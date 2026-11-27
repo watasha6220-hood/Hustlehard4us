@@ -2,6 +2,15 @@
 
 The recovery code is prepared locally. A successful local build does **not** mean the live Vercel, Supabase, or Stripe configuration has changed. Complete these owner-authorized steps separately, and never paste secret values into Git, chat, screenshots, or documentation.
 
+## 0. Credential incident
+
+A previously tracked PowerShell helper contained live-looking Supabase access and owner-account credentials. The current script has been sanitized, but the historical values remain compromised until they are rotated and the authorized history cleanup is complete.
+
+- [ ] Follow [`SECURITY-INCIDENT.md`](SECURITY-INCIDENT.md) to revoke the exposed token and reset the owner password.
+- [ ] Review Supabase access and audit logs before applying any live migration.
+- [ ] Set replacement credentials only in the local environment or approved secret store.
+- [ ] Complete and verify the separately authorized Git-history cleanup before treating the repository as free of the exposed values.
+
 ---
 
 ## 1. Supabase — database, Auth, and artwork files

@@ -585,7 +585,7 @@ export default function AdminPanel() {
           {tab === "subscribers" && (
             <div className="space-y-4">
               {!subscribers.length ? (
-                <EmptyState text="No email subscribers yet — the '10% off first order' capture above the footer feeds this list." />
+                <EmptyState text="No email subscribers yet — the first-order offers signup above the footer feeds this list." />
               ) : (
                 <div className="card p-6">
                   <div className="mb-4 flex items-center justify-between">

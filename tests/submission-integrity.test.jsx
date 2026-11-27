@@ -88,10 +88,10 @@ describe("customer submission integrity", () => {
     render(<EmailCapture />);
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "jordan@example.com" } });
 
-    fireEvent.click(screen.getByRole("button", { name: /claim 10%/i }));
+    fireEvent.click(screen.getByRole("button", { name: /keep me posted/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not subscribe/i);
-    expect(screen.queryByText(/you're in!/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/you're on the list!/i)).not.toBeInTheDocument();
     expect(window.localStorage.getItem("hh4us_subscribed")).not.toBe("1");
   });
 });
