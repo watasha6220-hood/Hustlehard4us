@@ -82,7 +82,7 @@ export default function Footer() {
         </nav>
 
         {/* Trust Badges */}
-        {isSpanish ? <TrustBadgesEs /> : <TrustBadges />}
+        {isSpanish ? <TrustBadgesEs compact /> : <TrustBadges compact />}
 
         {/* Quick links */}
         <nav aria-label={t.footer.quickLinksAria}>

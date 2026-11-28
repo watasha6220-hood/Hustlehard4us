@@ -12,6 +12,10 @@ export default function QuickContact() {
   const [open, setOpen] = useState(false);
   const locale = useLocale();
   const t = uiT(locale);
+  // Tawk.to: 20px inset + 64px launcher + 12px gap = 96px (right-24).
+  const hasTawkChat = Boolean(
+    process.env.NEXT_PUBLIC_TAWK_PROPERTY_ID && process.env.NEXT_PUBLIC_TAWK_WIDGET_ID,
+  );
 
   const actions = [
     { key: "whatsapp", label: t.quickContact.whatsapp, href: site.whatsappHref, icon: "chat", bg: "bg-[#25D366]" },
@@ -20,7 +24,7 @@ export default function QuickContact() {
   ];
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div className={`fixed bottom-5 ${hasTawkChat ? "right-24" : "right-5"} z-50 flex flex-col items-end gap-3`}>
       <AnimatePresence>
         {open &&
           actions.map((a, i) => (
@@ -47,7 +51,7 @@ export default function QuickContact() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={open ? t.quickContact.closeMenu : t.quickContact.openMenu}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-gold-400 text-ink-950 shadow-glow transition hover:bg-gold-300 active:scale-95"
+        className="flex h-14 w-14 items-center justify-center rounded-full bg-gold-300 text-ink-950 shadow-glow transition hover:bg-gold-400 active:scale-95"
       >
         <Icon name={open ? "close" : "chat"} className="h-6 w-6" />
       </button>
