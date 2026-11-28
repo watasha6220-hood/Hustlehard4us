@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { db } from "@/lib/db";
+import { normalizePublicImagePath } from "@/lib/image-path";
 import { designs3d as staticDesigns, MATERIALS_3D } from "@/data/printing3d";
 import { normalizeDbDesign } from "@/lib/useDbDesigns";
 
@@ -55,7 +56,7 @@ export default function Designs3DManager() {
       ...emptyForm,
       id: d.id,
       name: d.name,
-      image: d.image,
+      image: normalizePublicImagePath(d.image),
       weightGrams: String(d.weightGrams ?? 50),
       sizeNote: d.sizeNote || "",
       badge: d.badge || "",
@@ -69,7 +70,7 @@ export default function Designs3DManager() {
   const toRow = (f, activeVal = true) => ({
     id: f.id ? slugify(f.id) : slugify(f.name),
     name: f.name,
-    image: f.image,
+    image: normalizePublicImagePath(f.image),
     weight_grams: Number(f.weightGrams) || 50,
     size_note: f.sizeNote || null,
     badge: f.badge || null,
@@ -163,7 +164,7 @@ export default function Designs3DManager() {
               <input id="d-img" className="input" value={editing.image} onChange={(e) => setEditing((f) => ({ ...f, image: e.target.value }))} placeholder="/images/3d/skull-holder.jpg or https://…" />
               {editing.image && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={editing.image} alt="Preview" className="mt-2 h-24 w-24 rounded-lg border border-ink-700 object-cover" onError={(e) => (e.currentTarget.style.opacity = 0.25)} />
+                <img src={normalizePublicImagePath(editing.image)} alt="Preview" className="mt-2 h-24 w-24 rounded-lg border border-ink-700 object-cover" onError={(e) => (e.currentTarget.style.opacity = 0.25)} />
               )}
             </div>
 
@@ -250,7 +251,7 @@ export default function Designs3DManager() {
                 <td className="py-3 pr-4">
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={d.image} alt="" className="h-10 w-10 rounded-lg border border-ink-700 object-cover" />
+                    <img src={normalizePublicImagePath(d.image)} alt="" className="h-10 w-10 rounded-lg border border-ink-700 object-cover" />
                     <div>
                       <p className="font-bold text-white">{d.name}</p>
                       <p className="text-xs text-zinc-600">{d.id}{d.active === false ? " · hidden" : ""}</p>

@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { db } from "@/lib/db";
+import { normalizePublicImagePath } from "@/lib/image-path";
 import { uploadPortfolioImage } from "@/lib/storage";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { portfolioItems as staticItems, portfolioCategories } from "@/data/portfolio";
@@ -68,7 +69,7 @@ export default function PortfolioManager() {
         id: editing.id ? slugify(editing.id) : slugify(editing.title),
         title: editing.title,
         category: editing.category,
-        image: editing.image,
+        image: normalizePublicImagePath(editing.image),
         caption: editing.caption || null,
         active: true,
       });
@@ -85,7 +86,7 @@ export default function PortfolioManager() {
   const toggleActive = async (item) => {
     await db.upsertPortfolio({
       id: item.id, title: item.title, category: item.category,
-      image: item.image, caption: item.caption || null,
+      image: normalizePublicImagePath(item.image), caption: item.caption || null,
       active: item.active === false,
     });
     load();
@@ -142,7 +143,7 @@ export default function PortfolioManager() {
               </div>
               {editing.image && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={editing.image} alt="Preview" className="mt-3 h-28 w-36 rounded-lg border border-ink-700 object-cover" onError={(e) => (e.currentTarget.style.opacity = 0.25)} />
+                <img src={normalizePublicImagePath(editing.image)} alt="Preview" className="mt-3 h-28 w-36 rounded-lg border border-ink-700 object-cover" onError={(e) => (e.currentTarget.style.opacity = 0.25)} />
               )}
             </div>
             <div className="sm:col-span-2">
@@ -162,13 +163,18 @@ export default function PortfolioManager() {
         {merged.map((item) => (
           <div key={item.id} className={`card overflow-hidden ${item.active === false ? "opacity-40" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.image} alt="" className="aspect-[4/3] w-full object-cover" />
+            <img src={normalizePublicImagePath(item.image)} alt="" className="aspect-[4/3] w-full object-cover" />
             <div className="p-4">
               <p className="text-[11px] font-bold uppercase tracking-widest text-gold-500">{item.category}{item._fromDb ? "" : " · starter sample"}</p>
               <p className="font-bold text-white">{item.title}</p>
               {item.caption && <p className="mt-0.5 text-xs text-zinc-500">{item.caption}</p>}
               <div className="mt-3 flex gap-1">
-                <button type="button" onClick={() => setEditing({ ...emptyForm, ...item, caption: item.caption || "" })} className="btn-ghost px-2.5 py-1 text-xs">Edit</button>
+                <button type="button" onClick={() => setEditing({
+                  ...emptyForm,
+                  ...item,
+                  image: normalizePublicImagePath(item.image),
+                  caption: item.caption || "",
+                })} className="btn-ghost px-2.5 py-1 text-xs">Edit</button>
                 <button type="button" onClick={() => toggleActive(item)} className="btn-ghost px-2.5 py-1 text-xs">{item.active === false ? "Show" : "Hide"}</button>
                 {item._fromDb && (
                   <button type="button" onClick={() => remove(item)} className="btn-ghost px-2.5 py-1 text-xs text-red-400 hover:text-red-300">Delete</button>

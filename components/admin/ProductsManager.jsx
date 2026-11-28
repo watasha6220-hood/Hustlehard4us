@@ -8,6 +8,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Icon from "../Icons";
 import { db } from "@/lib/db";
+import { normalizePublicImagePath } from "@/lib/image-path";
 import { products as staticProducts, categories } from "@/data/products";
 import { normalizeDbProduct } from "@/lib/useDbProducts";
 
@@ -54,6 +55,7 @@ export default function ProductsManager() {
     setEditing({
       ...emptyForm,
       ...p,
+      image: normalizePublicImagePath(p.image),
       price: String(p.price ?? ""),
       options: (p.options || []).join(", "),
       badge: p.badge || "",
@@ -76,7 +78,7 @@ export default function ProductsManager() {
         category: editing.category,
         price: Number(editing.price),
         price_note: editing.priceNote || null,
-        image: editing.image,
+        image: normalizePublicImagePath(editing.image),
         badge: editing.badge || null,
         featured: !!editing.featured,
         description: editing.description || "",
@@ -103,7 +105,7 @@ export default function ProductsManager() {
       category: p.category,
       price: Number(p.price),
       price_note: p.priceNote || null,
-      image: p.image,
+      image: normalizePublicImagePath(p.image),
       badge: p.badge || null,
       featured: !!p.featured,
       description: p.description || "",
@@ -161,7 +163,7 @@ export default function ProductsManager() {
               <input id="p-img" className="input" value={editing.image} onChange={(e) => setEditing((f) => ({ ...f, image: e.target.value }))} placeholder="/images/products/trucker-hat.jpg or https://…" />
               {editing.image && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={editing.image} alt="Preview" className="mt-2 h-24 w-24 rounded-lg border border-ink-700 object-cover" onError={(e) => (e.currentTarget.style.opacity = 0.25)} />
+                <img src={normalizePublicImagePath(editing.image)} alt="Preview" className="mt-2 h-24 w-24 rounded-lg border border-ink-700 object-cover" onError={(e) => (e.currentTarget.style.opacity = 0.25)} />
               )}
             </div>
             <div>
@@ -212,7 +214,7 @@ export default function ProductsManager() {
                 <td className="py-3 pr-4">
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.image} alt="" className="h-10 w-10 rounded-lg border border-ink-700 object-cover" />
+                    <img src={normalizePublicImagePath(p.image)} alt="" className="h-10 w-10 rounded-lg border border-ink-700 object-cover" />
                     <div>
                       <p className="font-bold text-white">{p.name}</p>
                       <p className="text-xs text-zinc-600">{p.id}{p.active === false ? " · hidden" : ""}</p>
